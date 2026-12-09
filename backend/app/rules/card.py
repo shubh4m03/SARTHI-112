@@ -147,7 +147,7 @@ def _q(template: str, field: str, qid: str | None = None, **kw: object) -> Clari
     return ClarifyingQuestion(id=qid or template, field=field, text=text)
 
 
-def clarifying_question(
+def clarifying_question(  # noqa: PLR0912  # one flat branch per verdict keeps the rule table auditable
     checks: list[VerificationCheck], asked: set[str]
 ) -> ClarifyingQuestion | None:
     """At most one question: location > incident type > people count > conditions.

@@ -74,7 +74,7 @@ async def _given[T](value: T) -> T:
     return value
 
 
-async def analyze(
+async def analyze(  # noqa: PLR0917  # mirrors the witness form fields
     llm: LLM,
     repo: Repo,
     text: str,

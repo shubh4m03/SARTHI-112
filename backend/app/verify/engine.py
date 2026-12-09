@@ -72,7 +72,7 @@ def official_alert_check(
     )
 
 
-async def run_checks(
+async def run_checks(  # noqa: PLR0917  # verification inputs passed straight from the router
     ex: ExtractionResult,
     text: str,
     img: ImageAnalysis | None,

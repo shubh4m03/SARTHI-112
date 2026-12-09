@@ -209,12 +209,12 @@ _llm: LLM | None = None
 
 
 def get_llm() -> LLM:
-    global _llm
+    global _llm  # noqa: PLW0603  # process-wide singleton client, reset only by tests
     if _llm is None:
         _llm = GeminiClient()
     return _llm
 
 
 def set_llm(llm: LLM | None) -> None:
-    global _llm
+    global _llm  # noqa: PLW0603  # process-wide singleton client, reset only by tests
     _llm = llm

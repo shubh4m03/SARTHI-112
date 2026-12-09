@@ -83,7 +83,7 @@ async def transcribe_audio(
 
 @router.post("/witness/analyze")
 @limiter.limit("10/minute")
-async def analyze(
+async def analyze(  # noqa: PLR0917  # FastAPI form fields map one-to-one to parameters
     request: Request,
     text: Annotated[str, Form(max_length=4000)] = "",
     image: Annotated[UploadFile | None, File()] = None,

@@ -8,11 +8,20 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "S", "SIM", "ASYNC"]
-ignore = ["S101", "B008"]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "C4", "RET", "PL", "ASYNC"]
+ignore = [
+  "S101",     # assert is used for invariants and in tests
+  "PLR0913",  # keyword-only arguments carry the domain inputs; counting them adds no signal
+  "PLR2004",  # comparisons against domain thresholds read clearer inline (status codes, limits)
+]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "B", "E501"]
+# FastAPI Depends() defaults are the framework's idiom.
+"app/routers/**" = ["B008"]
+# Lazy import to keep cold start fast / optional dependency (the SQLite repo loads only when selected).
+"app/repo/__init__.py" = ["PLC0415"]
+# Tests import inside functions on purpose, after patching settings or env for that test.
+"tests/**" = ["S", "B", "E501", "PLC0415"]
 
 [tool.mypy]
 python_version = "3.12"

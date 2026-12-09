@@ -33,7 +33,7 @@ def build_repo(settings: Settings) -> Repo:
 
 def get_repo() -> Repo:
     """FastAPI dependency. One repo per process."""
-    global _repo
+    global _repo  # noqa: PLW0603  # process-wide repository singleton
     if _repo is None:
         from app.config import get_settings
 
@@ -42,5 +42,5 @@ def get_repo() -> Repo:
 
 
 def set_repo(repo: Repo | None) -> None:
-    global _repo
+    global _repo  # noqa: PLW0603  # process-wide repository singleton, reset only by tests
     _repo = repo

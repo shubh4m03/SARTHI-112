@@ -83,7 +83,7 @@ def _card_id(session_id: str, role: str) -> str:
     return base64.urlsafe_b64encode(digest[:16]).decode().rstrip("=")
 
 
-def _message(
+def _message(  # noqa: PLR0917  # fixed demo message fields, private helper
     ident: str, started: datetime, at_s: int, msg_type: MsgType, headline: str, instruction: str
 ) -> CapMessage:
     at = started + timedelta(seconds=at_s)
@@ -154,7 +154,7 @@ FORWARD_EXTRACTION = ClaimExtraction(
 )
 
 
-def _card(
+def _card(  # noqa: PLR0917  # fixed demo card fields, private helper
     card_id: str, chain: AlertChain, ex: ClaimExtraction, text: str, at: datetime, end: datetime
 ) -> StoredCard:
     """The same grounding and matching code as Check mode, from a fixed extraction."""

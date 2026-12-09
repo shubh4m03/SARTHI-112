@@ -16,6 +16,8 @@ function usePersistentToggle(key: string, className: string): [boolean, () => vo
 }
 
 const SHORT: Record<string, string> = { en: 'EN', hi: 'हिं', pa: 'ਪੰ' }
+/** Accessible names start with the visible text (WCAG 2.5.3 Label in Name). */
+const LANG_NAME: Record<string, string> = { en: 'EN, English', hi: 'हिं, Hindi', pa: 'ਪੰ, Punjabi' }
 const BTN = 'inline-flex h-10 items-center px-1 uppercase hover:text-ink aria-pressed:text-ink aria-pressed:underline aria-pressed:underline-offset-4'
 const NAV = 'inline-flex h-10 items-center no-underline hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-4'
 
@@ -50,7 +52,7 @@ export function UtilBar({ className }: { className?: string }) {
             {LANGS.map((l, i) => (
               <span key={l.code} className="inline-flex items-center gap-1">
                 {i > 0 && <span aria-hidden="true">·</span>}
-                <button type="button" lang={l.code} aria-label={l.label} aria-pressed={lang === l.code} onClick={() => setLang(l.code)} className={BTN}>
+                <button type="button" lang={l.code} aria-label={LANG_NAME[l.code]} aria-pressed={lang === l.code} onClick={() => setLang(l.code)} className={BTN}>
                   {SHORT[l.code]}
                 </button>
               </span>

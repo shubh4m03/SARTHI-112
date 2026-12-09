@@ -230,9 +230,20 @@ describe('Shell: Call 112', () => {
   it('switches language from the util bar', async () => {
     const user = userEvent.setup()
     renderPage(<p>Body</p>)
-    await user.click(screen.getByRole('button', { name: 'हिंदी' }))
-    expect(screen.getByRole('button', { name: 'हिंदी' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'हिं, Hindi' }))
+    expect(screen.getByRole('button', { name: 'हिं, Hindi' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement.lang).toBe('hi')
+  })
+
+  it('gives each language button an accessible name that starts with its visible text', async () => {
+    renderPage(<p>Body</p>)
+    const bar = screen.getByTestId('util-bar')
+    for (const [visible, name] of [['EN', 'EN, English'], ['हिं', 'हिं, Hindi'], ['ਪੰ', 'ਪੰ, Punjabi']]) {
+      const button = within(bar).getByRole('button', { name })
+      expect(button).toHaveTextContent(visible)
+      expect(button.getAttribute('aria-label')?.startsWith(visible)).toBe(true)
+    }
+    expect(await axe(bar, { runOnly: { type: 'rule', values: ['label-content-name-mismatch', 'button-name'] } })).toHaveNoViolations()
   })
 })
 
