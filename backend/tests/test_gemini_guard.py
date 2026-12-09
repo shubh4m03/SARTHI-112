@@ -134,6 +134,30 @@ def test_quota_message_on_4xx_is_retryable(client, llm):
     assert post(client).json()["card"]["ai"]["model"] == FALLBACK
 
 
+def test_404_model_not_found_falls_back_once(client, llm):
+    llm.scripts["extract_claims"] = [api_error(404, "NOT_FOUND"), claim()]
+    card = post(client).json()["card"]
+    assert card["ai"]["model"] == FALLBACK
+    assert [c["model"] for c in llm.calls] == [PRIMARY, FALLBACK]
+
+
+def test_client_uses_v1beta_api():
+    """google-genai 3.x defaults to v1, where the models 404 and response schemas are missing."""
+    from app.config import get_settings
+    from app.gemini.client import GeminiClient
+
+    assert get_settings().gemini_api_version == "v1beta"
+    http = GeminiClient().client._api_client._http_options
+    assert http.api_version == "v1beta"
+    assert http.base_url.startswith("https://generativelanguage.googleapis.com")
+
+
+def test_healthz_reports_model_and_api_version(client):
+    body = client.get("/api/healthz").json()
+    assert body["api_version"] == "v1beta"
+    assert body["model"] == "gemini-2.5-flash"
+
+
 def test_invalid_answer_retry_counts_and_is_not_cached(client, llm, repo):
     llm.scripts["extract_claims"] = ["not json", claim()]
     card = post(client).json()["card"]

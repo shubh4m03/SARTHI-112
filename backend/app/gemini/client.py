@@ -82,6 +82,10 @@ def _is_retryable(exc: BaseException) -> bool:
     if isinstance(exc, (TimeoutError, httpx.TransportError, ConnectionError)):
         return True
     if isinstance(exc, errors.APIError):
+        if exc.code == 404:
+            # Model not found on this API version or retired: the fallback model may exist.
+            log.warning("model_not_found", status_code=404)
+            return True
         status = (exc.status or "").upper()
         message = (exc.message or "").lower()
         return (
@@ -104,8 +108,11 @@ class GeminiClient:
     @property
     def client(self) -> genai.Client:
         if self._client is None:
-            key = get_settings().gemini_api_key.get_secret_value()
-            self._client = genai.Client(api_key=key)
+            s = get_settings()
+            self._client = genai.Client(
+                api_key=s.gemini_api_key.get_secret_value(),
+                http_options=types.HttpOptions(api_version=s.gemini_api_version),
+            )
         return self._client
 
     async def _send(

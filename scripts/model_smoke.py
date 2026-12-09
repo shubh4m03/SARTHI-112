@@ -62,6 +62,7 @@ class SmokeSettings(BaseSettings):
     gemini_api_key: SecretStr
     gemini_model: str = _default("gemini_model")
     gemini_fallback_model: str = _default("gemini_fallback_model")
+    gemini_api_version: str = _default("gemini_api_version")
 
 
 def _thinking(model: str) -> types.ThinkingConfig:
@@ -109,7 +110,9 @@ def main() -> int:
         return 2
     client = genai.Client(
         api_key=settings.gemini_api_key.get_secret_value(),
-        http_options=types.HttpOptions(timeout=TIMEOUT_MS),
+        http_options=types.HttpOptions(
+            timeout=TIMEOUT_MS, api_version=settings.gemini_api_version
+        ),
     )
     primary_ok = False
     for role, model in (
@@ -117,7 +120,8 @@ def main() -> int:
         ("fallback", settings.gemini_fallback_model),
     ):
         ok, ms, reason = check(client, model)
-        print(f"{model} {ms} {'PASS' if ok else 'FAIL'} {reason} [{role}]")
+        api = settings.gemini_api_version
+        print(f"{model} api={api} {ms}ms {'PASS' if ok else 'FAIL'} {reason} [{role}]")
         if role == "primary":
             primary_ok = ok
     return 0 if primary_ok else 1

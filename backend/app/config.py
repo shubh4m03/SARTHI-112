@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # Gemini Developer API (free tier).
     gemini_model: str = "gemini-2.5-flash"
     gemini_fallback_model: str = "gemini-2.5-flash-lite"
+    # google-genai 3.x defaults the Developer API to "v1", where these models 404 and
+    # structured output (response schema) is unavailable. v1beta is required.
+    gemini_api_version: str = "v1beta"
     gemini_daily_call_cap: int = Field(default=400, ge=1)
     # Abuse limits in front of the shared daily cap (counted API attempts, in memory).
     gemini_client_daily_calls: int = Field(default=80, ge=1)  # one client address, per IST day

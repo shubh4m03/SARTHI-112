@@ -11,4 +11,9 @@ router = APIRouter()
 @router.get("/health")  # alias: some hosting front ends reserve paths ending in "z"
 async def healthz() -> dict[str, str]:
     settings = get_settings()
-    return {"status": "ok", "model": settings.gemini_model, "version": settings.version}
+    return {
+        "status": "ok",
+        "model": settings.gemini_model,
+        "api_version": settings.gemini_api_version,
+        "version": settings.version,
+    }
