@@ -8,7 +8,6 @@ import { ApiError, consoleApi, type ChainState, type OfficialView, type Severity
 
 // SIMULATED issuing-authority console (demo). English only: it is an operator tool, not a public screen.
 
-const TOKEN_KEY = 'consoleToken'
 const SEVERITIES: Severity[] = ['Extreme', 'Severe', 'Moderate', 'Minor']
 
 // Console states drawn as rubber stamps (glyph + words, never colour alone). The words stay the
@@ -220,43 +219,97 @@ function ChainCard({
   )
 }
 
-export default function Console() {
-  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) ?? '')
+const IDLE_MS = 30 * 60 * 1000
+
+/** Authority-only sign-in: nothing else renders, and nothing else is fetched, until whoami passes. */
+function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
   const [draft, setDraft] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const tok = draft.trim()
+    if (!tok) return
+    setBusy(true)
+    try {
+      await consoleApi.whoami(tok)
+      setDraft('')
+      onSignedIn(tok)
+    } catch (err) {
+      setError(err instanceof ApiError && err.code === 'rate-limited' ? 'Too many attempts. Try later.' : 'Token not accepted.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main lang="en" className="mx-auto grid min-h-screen max-w-md content-center gap-4 p-6">
+      <form onSubmit={submit} className="grid gap-4 rounded-[2px] border-2 border-ink bg-surface p-[18px]">
+        <h1 className="font-serif text-lead font-normal">Authority sign-in</h1>
+        <Label htmlFor="console-token">Console token</Label>
+        <Input
+          id="console-token"
+          type="password"
+          autoComplete="off"
+          className="border-field font-mono"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <Button type="submit" className="justify-self-start" disabled={busy}>
+          Sign in
+        </Button>
+        <output className="block font-semibold empty:sr-only">{error}</output>
+      </form>
+    </main>
+  )
+}
+
+export default function Console() {
+  // Token lives in React state only: never in storage, gone on reload or sign-out.
+  const [token, setToken] = useState('')
+  const signOut = useCallback(() => setToken(''), [])
+  if (!token) return <SignIn onSignedIn={setToken} />
+  return <Desk token={token} onSignOut={signOut} />
+}
+
+function Desk({ token, onSignOut }: { token: string; onSignOut: () => void }) {
   const [chains, setChains] = useState<OfficialView[] | null>(null)
   const [status, setStatus] = useState('')
   const [tab, setTab] = useState<'chains' | 'moderation'>('chains')
 
-  const load = useCallback(async (tok: string) => {
+  // Auto sign-out after 30 minutes without input.
+  useEffect(() => {
+    let timer = window.setTimeout(onSignOut, IDLE_MS)
+    const bump = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(onSignOut, IDLE_MS)
+    }
+    const events = ['pointerdown', 'keydown', 'scroll'] as const
+    events.forEach((ev) => window.addEventListener(ev, bump, { passive: true }))
+    return () => {
+      window.clearTimeout(timer)
+      events.forEach((ev) => window.removeEventListener(ev, bump))
+    }
+  }, [onSignOut])
+
+  const load = useCallback(async () => {
     try {
-      setChains(await consoleApi.list(tok))
+      setChains(await consoleApi.list(token))
     } catch (err) {
       setChains(null)
       setStatus(errorText(err))
-      if (err instanceof ApiError && err.code === 'unauthorized') {
-        sessionStorage.removeItem(TOKEN_KEY)
-        setToken('')
-      }
+      if (err instanceof ApiError && err.code === 'unauthorized') onSignOut()
     }
-  }, [])
+  }, [token, onSignOut])
 
   useEffect(() => {
-    if (token) void load(token)
-  }, [token, load])
-
-  function signIn(e: FormEvent) {
-    e.preventDefault()
-    const tok = draft.trim()
-    if (!tok) return
-    sessionStorage.setItem(TOKEN_KEY, tok)
-    setDraft('')
-    setStatus('')
-    setToken(tok)
-  }
+    void load()
+  }, [load])
 
   async function done(msg: string) {
     setStatus(msg)
-    await load(token)
+    await load()
   }
 
   async function reset() {
@@ -270,41 +323,28 @@ export default function Console() {
 
   return (
     // Operator tool, English only: lang="en" so screen readers do not read it with a hi/pa voice.
-    <section lang="en" aria-labelledby="console-title" className="grid gap-8">
-      <header className="grid gap-2">
-        <p className="label-caps flex flex-wrap items-center gap-2.5 text-muted">
-          <span className="rounded-[2px] border-[1.5px] border-ink px-2 py-0.5 text-ink">Simulated</span>
-          <span>Demo desk · Not a real authority system</span>
+    <div lang="en" className="min-h-screen">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink px-4 py-3">
+        <p id="console-title" className="font-mono text-sm font-semibold uppercase tracking-[0.06em]">
+          SARTHI-112 · Authority Desk (SIMULATED)
         </p>
-        <h1 id="console-title" className="font-serif text-lead font-normal">
-          Issuing authority console (simulated)
-        </h1>
-        <p className="max-w-[60ch] text-dek text-muted">
-          Issue an UPDATE or CANCEL for an alert. Every shared card that points at the alert changes within seconds.
-          This desk is a demonstration: it is not connected to any government or emergency service.
-        </p>
-      </header>
-      {/* Empty status leaves the grid flow (sr-only), so no blank band sits under the header rule. */}
-      <output className="block font-semibold empty:sr-only">{status}</output>
-      {!token ? (
-        <form onSubmit={signIn} className="grid max-w-md gap-4 rounded-[2px] border-2 border-ink bg-surface p-[18px]">
-          <SectionLabel as="p" n={1} className="mb-0">
-            Operator access
-          </SectionLabel>
-          <Label htmlFor="console-token">Console token</Label>
-          <Input
-            id="console-token"
-            type="password"
-            autoComplete="off"
-            className="border-field font-mono"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <Button type="submit" className="justify-self-start">
-            Open console
+        <div className="flex flex-wrap items-center gap-3">
+          <a href="/" target="_blank" rel="noopener noreferrer" className="underline">
+            View public site ↗
+          </a>
+          <Button variant="ghost" onClick={onSignOut}>
+            Sign out
           </Button>
-        </form>
-      ) : (
+        </div>
+      </header>
+      <p
+        role="note"
+        className="border-b border-ink bg-[repeating-linear-gradient(-45deg,var(--color-paper-deep,#eee)_0_10px,transparent_10px_20px)] px-4 py-2 font-mono text-sm font-semibold"
+      >
+        SIMULATED AUTHORITY, demo only; production uses NDMA SACHET (CAP)
+      </p>
+    <main aria-labelledby="console-title" className="grid gap-8 p-4">
+      <output className="block font-semibold empty:sr-only">{status}</output>
         <div className="grid gap-6">
           <nav aria-label="Console sections" className="flex flex-wrap gap-2">
             <Button variant={tab === 'chains' ? 'primary' : 'outline'} aria-pressed={tab === 'chains'} onClick={() => setTab('chains')}>
@@ -359,16 +399,6 @@ export default function Console() {
               <Button variant="outline" onClick={reset}>
                 Reset demo data
               </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  sessionStorage.removeItem(TOKEN_KEY)
-                  setToken('')
-                  setChains(null)
-                }}
-              >
-                Sign out
-              </Button>
             </div>
           </aside>
           {chains && (
@@ -386,7 +416,7 @@ export default function Console() {
         </div>
           )}
         </div>
-      )}
-    </section>
+    </main>
+    </div>
   )
 }

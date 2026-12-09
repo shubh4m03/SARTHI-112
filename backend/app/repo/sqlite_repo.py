@@ -209,6 +209,18 @@ class SqliteRepo:
 
         return await self._run(q)
 
+    async def count_cards_since(self, since: datetime, now: datetime) -> int:
+        moment = iso_utc(now)
+
+        def q(c: sqlite3.Connection) -> list[str]:
+            rows = c.execute("SELECT data FROM cards WHERE expires_at > ?", (moment,)).fetchall()
+            return [r[0] for r in rows]
+
+        # Cards live at most a day, so parsing the live ones is cheap and timezone-safe.
+        return sum(
+            1 for d in await self._run(q) if StoredCard.model_validate_json(d).created_at >= since
+        )
+
     # ------------------------------------------------------------------ gemini usage
 
     async def incr_gemini_calls(self, day: str) -> int:

@@ -13,6 +13,16 @@ const Witness = lazy(() => import('@/pages/Witness'))
 const Loading = () => <output>Loading…</output>
 
 export const routes: RouteObject[] = [
+  // Authority desk: its own shell, no citizen nav, and no link to it from any citizen page.
+  {
+    path: 'console',
+    errorElement: <RootError />,
+    element: (
+      <Suspense fallback={<Loading />}>
+        <Console />
+      </Suspense>
+    ),
+  },
   {
     element: <Layout />,
     errorElement: <RootError />,
@@ -40,14 +50,6 @@ export const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<Loading />}>
             <Offline />
-          </Suspense>
-        ),
-      },
-      {
-        path: 'console',
-        element: (
-          <Suspense fallback={<Loading />}>
-            <Console />
           </Suspense>
         ),
       },

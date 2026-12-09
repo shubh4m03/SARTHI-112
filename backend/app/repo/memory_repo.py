@@ -66,6 +66,9 @@ class MemoryRepo:
             for c in self._cards.values()
         )
 
+    async def count_cards_since(self, since: datetime, now: datetime) -> int:
+        return sum(1 for c in self._cards.values() if c.expire_at > now and c.created_at >= since)
+
     async def incr_gemini_calls(self, day: str) -> int:
         async with self._lock:
             self._usage[day] = self._usage.get(day, 0) + 1

@@ -6,7 +6,10 @@ import hmac
 import io
 import json
 import secrets
+import threading
 import time
+from collections import deque
+from collections.abc import Callable
 from typing import Any
 
 import structlog
@@ -68,7 +71,15 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 )
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
+        if is_console_path(request.url.path):
+            # The authority desk and its API are never indexed (robots.txt also disallows /console).
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
         return response
+
+
+def is_console_path(path: str) -> bool:
+    """/console (the SPA page) and every /api/console/* endpoint."""
+    return any(path == p or path.startswith(p + "/") for p in ("/console", "/api/console"))
 
 
 def client_ip(request: Request) -> str:
@@ -171,9 +182,81 @@ def verify_payload(token: str) -> dict[str, Any]:
     return payload
 
 
-def require_console(authorization: str = Header(default="")) -> None:
-    """Bearer-token guard for the issuing-authority console."""
+CONSOLE_MAX_FAILURES = 5
+CONSOLE_LOCKOUT_S = 15 * 60
+CONSOLE_MAX_TRACKED_IPS = 10_000
+
+
+class ConsoleLockout:
+    """Failed console-token attempts per client IP in a sliding window (in memory, per process).
+
+    After `max_failures` failures inside `window_s`, every console request from that IP (even with
+    the right token) gets 429 until the oldest failure leaves the window.
+    """
+
+    def __init__(
+        self,
+        max_failures: int = CONSOLE_MAX_FAILURES,
+        window_s: float = CONSOLE_LOCKOUT_S,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.max_failures = max_failures
+        self.window_s = window_s
+        self.clock = clock
+        self._failures: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def _recent(self, ip: str, now: float) -> deque[float]:
+        hits = self._failures.get(ip)
+        if hits is None:
+            return deque()
+        while hits and now - hits[0] >= self.window_s:
+            hits.popleft()
+        if not hits:
+            del self._failures[ip]
+        return hits
+
+    def locked(self, ip: str) -> bool:
+        with self._lock:
+            return len(self._recent(ip, self.clock())) >= self.max_failures
+
+    def fail(self, ip: str) -> int:
+        """Record a failure; return the number of failures now inside the window."""
+        with self._lock:
+            now = self.clock()
+            self._recent(ip, now)
+            if ip not in self._failures and len(self._failures) >= CONSOLE_MAX_TRACKED_IPS:
+                # Bounded memory: forget the IP whose failures are oldest.
+                oldest = min(self._failures, key=lambda k: self._failures[k][-1])
+                del self._failures[oldest]
+            hits = self._failures.setdefault(ip, deque())
+            hits.append(now)
+            return len(hits)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._failures.clear()
+
+
+console_lockout = ConsoleLockout()
+
+
+def check_console_token(request: Request, authorization: str) -> None:
+    """Bearer-token guard for the issuing-authority console: 429 while locked out, else 401 on
+    any missing or wrong token (constant-time compare). Never logs the supplied value."""
+    ip = client_ip(request)
+    if console_lockout.locked(ip):
+        log.warning("console_auth_locked")
+        raise HTTPException(status_code=429, detail="Too many attempts.")
     expected = get_settings().console_admin_token.get_secret_value()
     supplied = authorization.removeprefix("Bearer ").strip()
-    if not supplied or not secrets.compare_digest(supplied.encode(), expected.encode()):
+    if not secrets.compare_digest(supplied.encode(), expected.encode()) or not supplied:
+        failures = console_lockout.fail(ip)
+        log.warning(
+            "console_auth_failed", failures=failures, locked=failures >= CONSOLE_MAX_FAILURES
+        )
         raise HTTPException(status_code=401, detail="Unauthorized.")
+
+
+def require_console(request: Request, authorization: str = Header(default="")) -> None:
+    check_console_token(request, authorization)
