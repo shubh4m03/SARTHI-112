@@ -4,7 +4,8 @@ One analysis step = one call to the primary model. On quota, rate limit, 5xx, ti
 transport failure it retries ONCE on the fallback model (never the same model), then raises
 GeminiBusy.
 Every attempt is counted against the daily cap first; answers are cached for 10 minutes.
-Config: temperature 0.2, JSON mime type + response schema, thinking off on 2.5 models.
+Config: temperature 0.2, JSON mime type + response schema, minimal thinking
+(budget 0 on 2.x models, MINIMAL level on 3.x).
 Never logs prompts or outputs: only task, model, latency, token counts and status code.
 """
 

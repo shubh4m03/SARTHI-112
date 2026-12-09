@@ -25,8 +25,8 @@ class Settings(BaseSettings):
     card_hmac_key: SecretStr
     console_admin_token: SecretStr
     # Gemini Developer API (free tier).
-    gemini_model: str = "gemini-2.5-flash"
-    gemini_fallback_model: str = "gemini-2.5-flash-lite"
+    gemini_model: str = "gemini-3.1-flash-lite"
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
     # google-genai 3.x defaults the Developer API to "v1", where these models 404 and
     # structured output (response schema) is unavailable. v1beta is required.
     gemini_api_version: str = "v1beta"

@@ -69,8 +69,8 @@ def test_defaults_and_env_names(clean_env, tmp_path):
     for k, v in REQUIRED.items():
         clean_env.setenv(k, v)
     s = Settings(_env_file=None)
-    assert s.gemini_model == "gemini-2.5-flash"
-    assert s.gemini_fallback_model == "gemini-2.5-flash-lite"
+    assert s.gemini_model == "gemini-3.1-flash-lite"
+    assert s.gemini_fallback_model == "gemini-3.5-flash-lite"
     assert s.gemini_daily_call_cap == 400
     assert s.demo_fixtures is False
     assert s.repo_backend == "sqlite"

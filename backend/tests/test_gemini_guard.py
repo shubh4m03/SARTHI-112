@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from google.genai import types
 
 from app.config import get_settings
 from app.gemini import guard
@@ -65,12 +66,12 @@ def live_meta(model):
 # ---------------------------------------------------------------- generation config
 
 
-@pytest.mark.parametrize("model", ["gemini-2.5-flash", "gemini-2.5-flash-lite"])
+@pytest.mark.parametrize("model", ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])
 def test_config_is_cheap_deterministic_json(model):
     schema = {"type": "object"}
     config = build_config(model, "system text", schema)
     assert config.thinking_config is not None
-    assert config.thinking_config.thinking_budget == 0
+    assert config.thinking_config.thinking_level == types.ThinkingLevel.MINIMAL
     assert config.temperature == 0.2
     assert config.response_mime_type == "application/json"
     assert config.response_json_schema == schema
@@ -141,6 +142,12 @@ def test_404_model_not_found_falls_back_once(client, llm):
     assert [c["model"] for c in llm.calls] == [PRIMARY, FALLBACK]
 
 
+def test_gemini_2_models_turn_thinking_off_with_budget():
+    config = build_config("gemini-2.5-flash", "system text", {"type": "object"})
+    assert config.thinking_config is not None
+    assert config.thinking_config.thinking_budget == 0
+
+
 def test_client_uses_v1beta_api():
     """google-genai 3.x defaults to v1, where the models 404 and response schemas are missing."""
     from app.config import get_settings
@@ -155,7 +162,7 @@ def test_client_uses_v1beta_api():
 def test_healthz_reports_model_and_api_version(client):
     body = client.get("/api/healthz").json()
     assert body["api_version"] == "v1beta"
-    assert body["model"] == "gemini-2.5-flash"
+    assert body["model"] == "gemini-3.1-flash-lite"
 
 
 def test_invalid_answer_retry_counts_and_is_not_cached(client, llm, repo):
