@@ -12,8 +12,9 @@ from typing import Any
 from fastapi import Header, HTTPException, Request
 from PIL import Image, UnidentifiedImageError
 from slowapi import Limiter
+from starlette.formparsers import MultiPartParser
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
 from app.config import get_settings
 
@@ -39,9 +40,18 @@ SECURITY_HEADERS = {
 }
 
 
+MAX_BODY_BYTES = 8 * 1024 * 1024
+# Keep multipart uploads in memory (never spooled to disk). The body cap bounds memory use.
+MultiPartParser.spool_max_size = MAX_BODY_BYTES
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        response = await call_next(request)
+        length = request.headers.get("content-length")
+        if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
+            response: Response = JSONResponse({"detail": "Request too large."}, status_code=413)
+        else:
+            response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response

@@ -282,7 +282,7 @@ class ClarifyingQuestion(BaseModel):
 
 class FirstAid(BaseModel):
     id: str
-    attribution: str
+    attribution: dict[str, str]
     steps: dict[str, list[str]]
 
 

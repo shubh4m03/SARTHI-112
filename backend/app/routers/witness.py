@@ -1,5 +1,119 @@
-"""witness routes."""
+"""Witness mode: transcribe, analyze, clarify, share."""
 
-from fastapi import APIRouter
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel, Field
+
+from app.gemini.client import LLM, get_llm
+from app.gemini.tasks import transcribe
+from app.repo import Repo, get_repo
+from app.schemas import (
+    ClarifyRequest,
+    ExtractionResult,
+    GeoPoint,
+    ImageAnalysis,
+    IncidentCard,
+    Transcript,
+)
+from app.security import (
+    MAX_AUDIO_BYTES,
+    MAX_IMAGE_BYTES,
+    limiter,
+    sanitize_image,
+    validate_audio,
+    validate_text,
+)
+from app.services import witness
 
 router = APIRouter()
+
+
+class AnalyzeResponse(BaseModel):
+    extraction: ExtractionResult | None
+    image_analysis: ImageAnalysis | None
+    card: IncidentCard
+    analysis_token: str
+
+
+class ClarifyResponse(BaseModel):
+    card: IncidentCard
+    analysis_token: str
+
+
+class ShareRequest(BaseModel):
+    analysis_token: str = Field(max_length=20000)
+
+
+async def _read_limited(upload: UploadFile, limit: int) -> bytes:
+    data = await upload.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(status_code=413, detail="File is too large.")
+    return data
+
+
+def _parse_time(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+@router.post("/transcribe")
+@limiter.limit("15/minute")
+async def transcribe_audio(
+    request: Request,
+    audio: Annotated[UploadFile, File()],
+    llm: LLM = Depends(get_llm),
+) -> Transcript:
+    data = validate_audio(await _read_limited(audio, MAX_AUDIO_BYTES))
+    result = await transcribe(llm, data)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Could not hear that. Please type instead.")
+    return result
+
+
+@router.post("/witness/analyze")
+@limiter.limit("10/minute")
+async def analyze(
+    request: Request,
+    text: Annotated[str, Form(max_length=4000)],
+    image: Annotated[UploadFile | None, File()] = None,
+    lat: Annotated[float | None, Form(ge=-90, le=90)] = None,
+    lng: Annotated[float | None, Form(ge=-180, le=180)] = None,
+    accuracy_m: Annotated[float | None, Form(ge=0)] = None,
+    captured_at: Annotated[str | None, Form(max_length=40)] = None,
+    exif_time: Annotated[str | None, Form(max_length=40)] = None,
+    llm: LLM = Depends(get_llm),
+    repo: Repo = Depends(get_repo),
+) -> AnalyzeResponse:
+    clean = validate_text(text)
+    jpeg = None
+    if image is not None and image.filename:
+        jpeg = sanitize_image(await _read_limited(image, MAX_IMAGE_BYTES))
+    gps = (
+        GeoPoint(lat=lat, lng=lng, accuracy_m=accuracy_m)
+        if lat is not None and lng is not None
+        else None
+    )
+    ex, img, card, token = await witness.analyze(
+        llm, repo, clean, jpeg, gps, _parse_time(exif_time), _parse_time(captured_at)
+    )
+    return AnalyzeResponse(extraction=ex, image_analysis=img, card=card, analysis_token=token)
+
+
+@router.post("/witness/clarify")
+async def clarify(body: ClarifyRequest) -> ClarifyResponse:
+    card, token = witness.clarify(body.analysis_token, body.question_id, body.answer)
+    return ClarifyResponse(card=card, analysis_token=token)
+
+
+@router.post("/witness/share")
+@limiter.limit("10/minute")
+async def share(
+    request: Request, body: ShareRequest, repo: Repo = Depends(get_repo)
+) -> dict[str, str]:
+    return {"card_id": await witness.share(repo, body.analysis_token)}

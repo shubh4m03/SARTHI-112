@@ -1,0 +1,173 @@
+"""Cross-modal checks: the user's words vs an independent reading of the photo."""
+
+from app.schemas import (
+    ConditionClaim,
+    ExtractionResult,
+    ImageAnalysis,
+    IncidentType,
+    Status,
+    VerificationCheck,
+)
+from app.verify.grounding import is_grounded
+
+STRONG_CONFIDENCE = 0.8
+
+
+def incident_type_check(
+    ex: ExtractionResult, text: str, img: ImageAnalysis | None
+) -> VerificationCheck:
+    said = ex.incident_type.value
+    ok = said not in (None, IncidentType.UNKNOWN) and is_grounded(ex.incident_type.quote, text)
+    seen = img.incident_type if img and img.incident_type is not IncidentType.UNKNOWN else None
+    ev: dict[str, object] = {"quote": ex.incident_type.quote, "grounded": ok}
+    if seen:
+        ev["image_value"] = seen.value
+    if not ok:
+        if seen:
+            ev["value"] = seen.value
+            return VerificationCheck(
+                field="incident_type",
+                claim=seen.value,
+                status=Status.UNCONFIRMED,
+                sources=["image"],
+                reason="Seen in the photo only.",
+                evidence=ev,
+            )
+        return VerificationCheck(
+            field="incident_type",
+            claim="",
+            status=Status.MISSING,
+            reason="What happened is not clear yet.",
+            evidence=ev,
+        )
+    assert said is not None
+    ev["value"] = said.value
+    if seen is said:
+        return VerificationCheck(
+            field="incident_type",
+            claim=said.value,
+            status=Status.CORROBORATED,
+            sources=["text", "image"],
+            reason="Your words and the photo agree.",
+            evidence=ev,
+        )
+    if seen:
+        return VerificationCheck(
+            field="incident_type",
+            claim=said.value,
+            status=Status.CONFLICT,
+            sources=["text", "image"],
+            reason="Your words and the photo disagree.",
+            evidence=ev,
+        )
+    strong = ex.incident_type.confidence >= STRONG_CONFIDENCE
+    return VerificationCheck(
+        field="incident_type",
+        claim=said.value,
+        status=Status.UNCONFIRMED,
+        sources=["text"],
+        reason="Clearly stated in your words (one source)." if strong else "From your words only.",
+        evidence=ev,
+    )
+
+
+def people_check(ex: ExtractionResult, text: str, img: ImageAnalysis | None) -> VerificationCheck:
+    n = ex.people_involved.value
+    ok = n is not None and is_grounded(ex.people_involved.quote, text)
+    m = img.visible_people_min if img else None
+    ev: dict[str, object] = {"quote": ex.people_involved.quote, "grounded": ok, "value": n}
+    if not ok:
+        return VerificationCheck(
+            field="people_involved",
+            claim="" if n is None else str(n),
+            status=Status.MISSING if n is None else Status.UNCONFIRMED,
+            reason="Not said." if n is None else "Not found in your words.",
+            evidence=ev,
+        )
+    assert n is not None
+    if m is None:
+        return VerificationCheck(
+            field="people_involved",
+            claim=str(n),
+            status=Status.UNCONFIRMED,
+            sources=["text"],
+            reason="From your words only.",
+            evidence=ev,
+        )
+    ev["image_min"] = m
+    if m >= n:
+        return VerificationCheck(
+            field="people_involved",
+            claim=str(n),
+            status=Status.CORROBORATED,
+            sources=["text", "image"],
+            reason=f"The photo shows at least {m}.",
+            evidence=ev,
+        )
+    return VerificationCheck(
+        field="people_involved",
+        claim=str(n),
+        status=Status.UNCONFIRMED,
+        sources=["text", "image"],
+        reason=f"You said {n}, the photo shows at least {m}.",
+        evidence=ev,
+    )
+
+
+def condition_checks(
+    prefix: str,
+    claims: list[ConditionClaim],
+    visible: list[str],
+    img: ImageAnalysis | None,
+    text: str,
+) -> list[VerificationCheck]:
+    out: dict[str, VerificationCheck] = {}
+    for c in claims:
+        code = c.code.value
+        if code in out:
+            continue
+        ok = is_grounded(c.quote, text)
+        boxes = [
+            i for i, d in enumerate(img.detections if img else []) if d.supports.upper() == code
+        ]
+        ev: dict[str, object] = {"value": code, "quote": c.quote, "grounded": ok, "boxes": boxes}
+        if not ok:
+            out[code] = VerificationCheck(
+                field=f"{prefix}{code}",
+                claim=c.description or code,
+                status=Status.UNCONFIRMED,
+                reason="Not found in your words, so it is ignored.",
+                evidence=ev,
+            )
+        elif code in visible:
+            out[code] = VerificationCheck(
+                field=f"{prefix}{code}",
+                claim=c.description or code,
+                status=Status.CORROBORATED,
+                sources=["text", "image"],
+                reason="Your words and the photo agree.",
+                evidence=ev,
+            )
+        else:
+            out[code] = VerificationCheck(
+                field=f"{prefix}{code}",
+                claim=c.description or code,
+                status=Status.UNCONFIRMED,
+                sources=["text"],
+                reason="Caller reports (one source).",
+                evidence=ev,
+            )
+    for code in visible:
+        if code not in out:
+            boxes = [
+                i for i, d in enumerate(img.detections if img else []) if d.supports.upper() == code
+            ]
+            out[code] = VerificationCheck(
+                field=f"{prefix}{code}",
+                claim=code,
+                status=Status.UNCONFIRMED,
+                sources=["image"],
+                reason="Seen in the photo only. Not added to the script.",
+                evidence={"value": code, "grounded": False, "image_only": True, "boxes": boxes},
+            )
+    return list(out.values())
