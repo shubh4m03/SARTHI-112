@@ -1,6 +1,7 @@
 import { Copy, QrCode, Share2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { WitnessCardSection } from '@/components/Incident'
 import { Seal, StatusBadge, VerdictStamp } from '@/components/Status'
 import { Button } from '@/components/ui/button'
 import type { CardView, OfficialView } from '@/lib/api'
@@ -219,7 +220,9 @@ export function CardBody({ card, changedAt }: { card: CardView; changedAt: numbe
         </section>
       )}
 
-      <p className="text-sm text-ink-soft">{t('liveNote')}</p>
+      {card.kind === 'witness' && card.witness && <WitnessCardSection card={card.witness} expireAt={card.expire_at} />}
+
+      {card.kind === 'check' && <p className="text-sm text-ink-soft">{t('liveNote')}</p>}
       <Share card={card} />
     </article>
   )

@@ -6,6 +6,7 @@ import Home from '@/pages/Home'
 
 const CardPage = lazy(() => import('@/pages/CardPage'))
 const Console = lazy(() => import('@/pages/Console'))
+const Witness = lazy(() => import('@/pages/Witness'))
 
 const Loading = () => <output>Loading…</output>
 
@@ -20,6 +21,14 @@ const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<Loading />}>
             <CardPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'witness',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <Witness />
           </Suspense>
         ),
       },
