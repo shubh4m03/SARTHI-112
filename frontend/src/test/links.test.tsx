@@ -42,13 +42,14 @@ describe('internal links never point at a missing page', () => {
     expect(hrefs.filter((h) => !resolves(h))).toEqual([])
   })
 
-  it('hides the demo link while /demo has no page', () => {
-    if (FEATURES.demo) {
-      expect(resolves('/demo')).toBe(true) // the flag may only be on once the route exists
-    } else {
-      renderPage(<Home />)
-      expect(document.querySelector('a[href="/demo"]')).toBeNull()
-    }
+  it('shows the demo link on Home and /demo resolves to its page', async () => {
+    expect(FEATURES.demo).toBe(true)
+    expect(resolves('/demo')).toBe(true) // the flag may only be on once the route exists
+    renderPage(<Home />)
+    await screen.findByTestId('act-now')
+    const link = document.querySelector('a[href="/demo"]')
+    expect(link).not.toBeNull()
+    expect(link).toHaveAccessibleName(/Watch an instruction get revoked/i)
   })
 
   it.each(['index.html', 'offline.html'])('every internal link in the no-JS %s resolves', (file) => {

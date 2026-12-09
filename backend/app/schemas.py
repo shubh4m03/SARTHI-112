@@ -240,6 +240,9 @@ class CapMessage(BaseModel):
     radius_km: float = Field(gt=0, le=500)
     effective: datetime
     expires: datetime
+    # When the message enters the chain. None means at `sent`. A pre-staged message (the
+    # self-running demo writes all of its messages up front) is invisible until this time.
+    effective_at: datetime | None = None
 
 
 class AlertChain(BaseModel):

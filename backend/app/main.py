@@ -27,6 +27,7 @@ from app.routers import (
     check,
     console,
     console_headlines,
+    demo,
     headlines,
     health,
     witness,
@@ -120,6 +121,7 @@ def create_app() -> FastAPI:
         cards.router,
         console.router,
         console_headlines.router,
+        demo.router,
         headlines.router,
         witness.router,
     ):

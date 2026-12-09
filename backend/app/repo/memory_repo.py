@@ -11,6 +11,8 @@ from app.repo.base import (
     PURGE_EVERY_S,
     ChainConflict,
     ChainNotFound,
+    demo_chain_expired,
+    is_demo_chain,
     now_utc,
     usage_cutoff_day,
 )
@@ -28,7 +30,7 @@ class MemoryRepo:
         self._last_purge = time.monotonic()
 
     async def list_chains(self) -> list[AlertChain]:
-        return list(self._chains.values())
+        return [c for c in self._chains.values() if not is_demo_chain(c.chain_id)]
 
     async def get_chain(self, chain_id: str) -> AlertChain | None:
         return self._chains.get(chain_id)
@@ -79,6 +81,9 @@ class MemoryRepo:
         expired = [k for k, c in self._cards.items() if c.expire_at <= now]
         for key in expired:
             del self._cards[key]
+        demos = [k for k, c in self._chains.items() if demo_chain_expired(c, now)]
+        for key in demos:
+            del self._chains[key]
         cutoff = usage_cutoff_day(now)
         old_days = [d for d in self._usage if d < cutoff]
         for day in old_days:
@@ -89,7 +94,7 @@ class MemoryRepo:
         kept = [e for e in self._modlog if e.at > now - MODLOG_KEEP]
         dropped = len(self._modlog) - len(kept)
         self._modlog = kept
-        return len(expired) + len(old_days) + len(stale) + dropped
+        return len(expired) + len(demos) + len(old_days) + len(stale) + dropped
 
     async def put_headline(self, headline: Headline) -> None:
         self._headlines[headline.id] = headline

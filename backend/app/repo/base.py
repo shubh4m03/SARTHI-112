@@ -13,6 +13,17 @@ PURGE_EVERY_S = 60.0
 # Expired headlines stay a day (the "earlier" list); the moderation log a week.
 HEADLINE_KEEP = timedelta(days=1)
 MODLOG_KEEP = timedelta(days=7)
+# Self-running demo sessions own a chain each. They never appear in the public registry
+# (list_chains, so no real check can match them) and are purged once every message expires.
+DEMO_CHAIN_PREFIX = "demo-"
+
+
+def is_demo_chain(chain_id: str) -> bool:
+    return chain_id.startswith(DEMO_CHAIN_PREFIX)
+
+
+def demo_chain_expired(chain: AlertChain, now: datetime) -> bool:
+    return is_demo_chain(chain.chain_id) and max(m.expires for m in chain.messages) <= now
 
 
 class ChainNotFound(LookupError):
@@ -24,7 +35,10 @@ class ChainConflict(RuntimeError):
 
 
 class Repo(Protocol):
-    async def list_chains(self) -> list[AlertChain]: ...
+    async def list_chains(self) -> list[AlertChain]:
+        """The public registry: every chain except isolated demo sessions."""
+        ...
+
     async def get_chain(self, chain_id: str) -> AlertChain | None: ...
     async def put_chain(self, chain: AlertChain) -> None: ...
     async def append_message(

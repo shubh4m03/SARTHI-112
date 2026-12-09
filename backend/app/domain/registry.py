@@ -10,19 +10,24 @@ from datetime import datetime
 from app.schemas import AlertChain, CapMessage, ChainState, ChainStatus, HistoryEntry, MsgType
 
 
+def in_force_at(msg: CapMessage) -> datetime:
+    """When a message joins its chain: `effective_at` if pre-staged, else when it was sent."""
+    return msg.effective_at or msg.sent
+
+
 def _valid_messages(chain: AlertChain, now: datetime) -> tuple[list[CapMessage], set[str]]:
     """Walk messages in send order and keep only those that form a valid CAP chain.
 
     Rules: the first message must be an Alert; each later message must reference an earlier
-    valid identifier; nothing is accepted after a Cancel; messages sent in the future are
-    ignored (clock skew or pre-staged messages).
+    valid identifier; nothing is accepted after a Cancel; messages sent in the future, or not
+    yet in force (`effective_at`), are ignored (clock skew or pre-staged messages).
     """
-    ordered = sorted(chain.messages, key=lambda m: m.sent)
+    ordered = sorted(chain.messages, key=in_force_at)
     valid: list[CapMessage] = []
     seen: set[str] = set()
     invalid: set[str] = set()
     for msg in ordered:
-        if msg.sent > now:
+        if in_force_at(msg) > now:
             continue
         ok = (
             (not valid and msg.msg_type is MsgType.ALERT)
@@ -60,7 +65,7 @@ def derive_status(chain: AlertChain, now: datetime) -> ChainStatus | None:
             state = ChainState.UPDATED
         else:
             state = ChainState.ACTIVE
-    changed_at = current.expires if state is ChainState.EXPIRED else latest.sent
+    changed_at = current.expires if state is ChainState.EXPIRED else in_force_at(latest)
     return ChainStatus(
         chain_id=chain.chain_id,
         state=state,
@@ -81,11 +86,11 @@ def history(chain: AlertChain, now: datetime) -> list[HistoryEntry]:
         HistoryEntry(
             identifier=m.identifier,
             msg_type=m.msg_type,
-            sent=m.sent,
+            sent=in_force_at(m),
             headline=m.headline,
             severity=m.severity,
             valid=m.identifier in valid_ids,
         )
-        for m in sorted(chain.messages, key=lambda m: m.sent)
-        if m.sent <= now
+        for m in sorted(chain.messages, key=in_force_at)
+        if in_force_at(m) <= now
     ]

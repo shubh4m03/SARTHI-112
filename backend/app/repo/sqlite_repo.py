@@ -20,11 +20,13 @@ import structlog
 
 from app.headlines.models import Headline, ModerationEntry
 from app.repo.base import (
+    DEMO_CHAIN_PREFIX,
     HEADLINE_KEEP,
     MODLOG_KEEP,
     PURGE_EVERY_S,
     ChainConflict,
     ChainNotFound,
+    demo_chain_expired,
     iso_utc,
     now_utc,
     usage_cutoff_day,
@@ -112,7 +114,11 @@ class SqliteRepo:
 
     async def list_chains(self) -> list[AlertChain]:
         def q(c: sqlite3.Connection) -> list[str]:
-            return [r[0] for r in c.execute("SELECT data FROM chains ORDER BY rowid")]
+            rows = c.execute(
+                "SELECT data FROM chains WHERE substr(chain_id, 1, ?) != ? ORDER BY rowid",
+                (len(DEMO_CHAIN_PREFIX), DEMO_CHAIN_PREFIX),
+            )
+            return [r[0] for r in rows]
 
         return [AlertChain.model_validate_json(d) for d in await self._run(q)]
 
@@ -249,6 +255,16 @@ class SqliteRepo:
             c.execute("BEGIN IMMEDIATE")
             try:
                 cards = c.execute("DELETE FROM cards WHERE expires_at <= ?", (moment,)).rowcount
+                demo_rows = c.execute(
+                    "SELECT chain_id, data FROM chains WHERE substr(chain_id, 1, ?) = ?",
+                    (len(DEMO_CHAIN_PREFIX), DEMO_CHAIN_PREFIX),
+                ).fetchall()
+                demos = [
+                    (cid,)
+                    for cid, data in demo_rows
+                    if demo_chain_expired(AlertChain.model_validate_json(data), now)
+                ]
+                c.executemany("DELETE FROM chains WHERE chain_id = ?", demos)
                 usage = c.execute("DELETE FROM gemini_usage WHERE day < ?", (cutoff,)).rowcount
                 heads = c.execute(
                     "DELETE FROM headlines WHERE expires_at <= ?", (headline_cutoff,)
@@ -258,7 +274,7 @@ class SqliteRepo:
                 c.execute("ROLLBACK")
                 raise
             c.execute("COMMIT")
-            return int(cards) + int(usage) + int(heads) + int(logs)
+            return int(cards) + len(demos) + int(usage) + int(heads) + int(logs)
 
         return await self._run(q)
 
