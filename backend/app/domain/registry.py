@@ -80,6 +80,7 @@ def derive_status(chain: AlertChain, now: datetime) -> ChainStatus | None:
 
 
 def history(chain: AlertChain, now: datetime) -> list[HistoryEntry]:
+    """Return the chain's messages in force by `now` as history entries."""
     valid, _ = _valid_messages(chain, now)
     valid_ids = {m.identifier for m in valid}
     return [

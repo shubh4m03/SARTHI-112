@@ -13,4 +13,5 @@ PATTERNS = re.compile(
 
 
 def looks_injected(*texts: str | None) -> bool:
+    """True if any text matches a known prompt-injection pattern."""
     return any(t and PATTERNS.search(t) for t in texts)

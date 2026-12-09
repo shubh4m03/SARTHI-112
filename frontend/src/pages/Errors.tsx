@@ -46,6 +46,7 @@ function Message({ title, body, reload, code }: { title: string; body: string; r
   )
 }
 
+/** 404 page. */
 export function NotFound() {
   const { t } = useI18n()
   return <Message code="404" title={t('notFoundTitle')} body={t('notFoundBody')} />

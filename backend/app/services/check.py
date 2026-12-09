@@ -36,6 +36,8 @@ FIELDS = ("hazard", "place", "claimed_source", "claimed_instruction", "claimed_t
 
 @dataclass
 class Grounded:
+    """Claim values that survived grounding, used for registry matching."""
+
     hazard: Hazard | None
     place: str | None
     source: str | None
@@ -43,6 +45,15 @@ class Grounded:
 
 
 def ground_claims(ex: ClaimExtraction, text: str) -> tuple[dict[str, VerificationCheck], Grounded]:
+    """Build one check per claim field, keeping only values quoted from `text` itself.
+
+    Args:
+        ex: Gemini's extraction of the forwarded message.
+        text: The forwarded message the quotes must come from.
+
+    Returns:
+        The per-field checks (MISSING or UNCONFIRMED) and the grounded values.
+    """
     checks: dict[str, VerificationCheck] = {}
     kept: dict[str, str | None] = {}
     for name in FIELDS:
@@ -86,6 +97,14 @@ def ground_claims(ex: ClaimExtraction, text: str) -> tuple[dict[str, Verificatio
 def apply_match(
     checks: dict[str, VerificationCheck], g: Grounded, match: Match | None, gps: GeoPoint | None
 ) -> None:
+    """Update `checks` in place from the registry match (or its absence).
+
+    Args:
+        checks: Per-field checks from `ground_claims`; may gain `your_location` and `direction`.
+        g: The grounded claim values.
+        match: The matched official alert chain, or None.
+        gps: The user's location, if shared.
+    """
     if match is None:
         for c in checks.values():
             if c.status is Status.UNCONFIRMED and c.evidence.get("grounded"):
@@ -148,6 +167,18 @@ def apply_match(
 async def run_check(
     llm: LLM, repo: Repo, text: str, gps: GeoPoint | None, sample: Sample | None = None
 ) -> tuple[CardView, ClaimExtraction]:
+    """Run Check mode end to end: extract, ground, match, store the card.
+
+    Args:
+        llm: Gemini client used to extract claims.
+        repo: Storage for alert chains and cards.
+        text: The forwarded message (replaced by the sample's text when `sample` is given).
+        gps: The user's location, if shared.
+        sample: A demo sample to run instead of user text.
+
+    Returns:
+        The public card view and the claim extraction.
+    """
     # A demo sample: the server's own canonical text; its recorded fixture when preferred.
     if sample is not None:
         text = sample.text

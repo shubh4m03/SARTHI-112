@@ -67,6 +67,7 @@ async def _view(repo: Repo, h: Headline) -> HeadlineView:
 async def list_headlines(
     moderation: Moderation = Moderation.PENDING, repo: Repo = Depends(get_repo)
 ) -> dict[str, list[ConsoleHeadlineView]]:
+    """Headlines in one moderation state (pending by default), newest first."""
     rows = [h for h in await repo.list_headlines() if h.moderation is moderation]
     rows.sort(key=lambda h: h.submitted_at, reverse=True)
     return {"items": [to_console_view(h, v) for h, v in await views_for(repo, rows)]}
@@ -76,6 +77,7 @@ async def list_headlines(
 async def approve(
     headline_id: str, body: ApproveRequest | None = None, repo: Repo = Depends(get_repo)
 ) -> HeadlineView:
+    """Approve a pending headline, publishing it for its chosen number of minutes."""
     h = await _load(repo, headline_id)
     if h.moderation is not Moderation.PENDING:
         raise HTTPException(status_code=409, detail="Already moderated.")
@@ -95,6 +97,7 @@ async def approve(
 
 @router.post("/headlines/{headline_id}/reject", status_code=204)
 async def reject(headline_id: str, body: RejectRequest, repo: Repo = Depends(get_repo)) -> Response:
+    """Reject a pending headline with an optional note."""
     h = await _load(repo, headline_id)
     if h.moderation is not Moderation.PENDING:
         raise HTTPException(status_code=409, detail="Already moderated.")
@@ -108,6 +111,7 @@ async def reject(headline_id: str, body: RejectRequest, repo: Repo = Depends(get
 
 @router.post("/headlines")
 async def create(body: CreateRequest, repo: Repo = Depends(get_repo)) -> HeadlineView:
+    """Publish an approved official headline, optionally linked to an alert chain."""
     now = now_utc()
     version = None
     if body.linked_chain_id:

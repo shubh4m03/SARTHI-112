@@ -7,6 +7,7 @@ import type { HeadlinesState } from '@/lib/useHeadlines'
 
 /** Live bulletin state, provided by the Home layout. null outside Home (and in isolated renders). */
 export const HeadlinesContext = createContext<HeadlinesState | null>(null)
+/** Live headlines state from HeadlinesContext, or null outside Home. */
 export const useLiveHeadlines = () => useContext(HeadlinesContext)
 
 const RANK: Record<HeadlineView['priority'], number> = {
@@ -23,6 +24,7 @@ const cap = (s: string | null | undefined, n: number) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t
 }
 
+/** Kicker label for a headline: OFFICIAL or community verified by authority. */
 export function kindLabel(h: HeadlineView): string {
   return h.kind === 'COMMUNITY' ? 'COMMUNITY · VERIFIED BY AUTHORITY' : 'OFFICIAL'
 }

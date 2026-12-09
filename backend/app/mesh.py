@@ -64,7 +64,9 @@ def warn_if_misconfigured(settings: Settings) -> None:
 
 def render_mesh_block(settings: Settings) -> str:
     """Server-rendered, HTML-escaped mesh section for offline.html; empty when unconfigured.
-    No inline style or script attributes (CSP): shell.css styles the classes."""
+
+    No inline style or script attributes (CSP): shell.css styles the classes.
+    """
     apk = android_apk(settings)
     if apk is None:
         return ""
@@ -87,4 +89,5 @@ def render_mesh_block(settings: Settings) -> str:
 
 
 def inject_mesh_block(html: str, settings: Settings) -> str:
+    """Replace the MESH_MARKER placeholder in `html` with the rendered Mesh block."""
     return html.replace(MESH_MARKER, render_mesh_block(settings))

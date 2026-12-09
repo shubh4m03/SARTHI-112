@@ -83,6 +83,7 @@ export function buildSmsBody(s: SmsSummary): string {
 
 export type Platform = 'android' | 'ios' | 'other'
 
+/** Detects android, ios or other from a user-agent string (defaults to navigator.userAgent). */
 export function detectPlatform(ua: string = typeof navigator !== 'undefined' ? navigator.userAgent : ''): Platform {
   if (/android/i.test(ua)) return 'android'
   if (/iphone|ipad|ipod/i.test(ua)) return 'ios'

@@ -10,8 +10,11 @@ router = APIRouter()
 
 
 def etag_matches(if_none_match: str | None, etag: str) -> bool:
-    """Weak comparison per RFC 9110: proxies (e.g. Render's Cloudflare) may turn the ETag into
-    W/"...", and clients may send a comma-separated list or "*"."""
+    """Weak ETag comparison per RFC 9110.
+
+    Proxies (e.g. Render's Cloudflare) may turn the ETag into W/"...", and clients may send a
+    comma-separated list or "*".
+    """
     if not if_none_match:
         return False
     if if_none_match.strip() == "*":
@@ -22,6 +25,7 @@ def etag_matches(if_none_match: str | None, etag: str) -> bool:
 
 @router.get("/cards/{card_id}", response_model=None)
 async def get_card(card_id: str, request: Request, repo: Repo = Depends(get_repo)) -> Response:
+    """A shared card's current view; 304 when the client's ETag still matches, 404 if gone."""
     if not 10 <= len(card_id) <= 64:
         raise HTTPException(status_code=404, detail="Not found.")
     stored = await repo.get_card(hash_card_id(card_id))

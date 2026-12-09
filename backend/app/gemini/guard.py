@@ -78,11 +78,18 @@ class ResponseCache:
     """In-memory TTL + LRU cache of raw model answers, keyed by `cache_key`."""
 
     def __init__(self, ttl_s: float = CACHE_TTL_S, max_entries: int = CACHE_MAX) -> None:
+        """Create an empty cache.
+
+        Args:
+            ttl_s: Seconds an entry stays valid.
+            max_entries: Entries kept before the least recently used is evicted.
+        """
         self.ttl_s = ttl_s
         self.max_entries = max_entries
         self._data: OrderedDict[str, tuple[float, str]] = OrderedDict()
 
     def get(self, key: str) -> str | None:
+        """The cached answer for `key`, or None if absent or expired (expired is dropped)."""
         hit = self._data.get(key)
         if hit is None:
             return None
@@ -94,15 +101,18 @@ class ResponseCache:
         return text
 
     def put(self, key: str, text: str) -> None:
+        """Store `text` under `key`, evicting the oldest entries beyond `max_entries`."""
         self._data[key] = (time.monotonic(), text)
         self._data.move_to_end(key)
         while len(self._data) > self.max_entries:
             self._data.popitem(last=False)
 
     def clear(self) -> None:
+        """Drop every entry."""
         self._data.clear()
 
     def __len__(self) -> int:
+        """Number of stored entries, expired ones included until read."""
         return len(self._data)
 
 
@@ -124,12 +134,14 @@ class Budgets:
     """
 
     def __init__(self) -> None:
+        """Start with a fresh random salt and empty counters."""
         self.salt = secrets.token_bytes(16)
         self.day = ""
         self.per_client: dict[str, int] = {}
         self.window: deque[float] = deque()
 
     def client_key(self, address: str) -> str:
+        """Salted sha256 hex digest of a client address."""
         return hashlib.sha256(self.salt + address.encode("utf-8")).hexdigest()
 
     def take(self, client: str | None, day: str, now: float) -> None:
@@ -148,6 +160,7 @@ class Budgets:
             self.per_client[client] = self.per_client.get(client, 0) + 1
 
     def reset(self) -> None:
+        """Clear the day, per-client counts and the per-minute window (salt is kept)."""
         self.day = ""
         self.per_client = {}
         self.window.clear()

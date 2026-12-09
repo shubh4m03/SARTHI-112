@@ -217,6 +217,7 @@ export function ScriptPanel({
   )
 }
 
+/** Numbered first-aid steps for the incident, in the current language. */
 export function FirstAidCard({ aid }: { aid: FirstAid }) {
   const { w, lang } = useW()
   return (

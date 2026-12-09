@@ -44,6 +44,7 @@ type Upload = { file: File; previewUrl: string | null; note: CKey } | { file: nu
 
 const STEPS: StringKey[] = ['stepUnderstand', 'stepChecking', 'stepDeciding']
 
+/** Three-step progress list shown while a check runs. */
 export function ProgressSteps({ active }: { active: number }) {
   const { t } = useI18n()
   return (
@@ -100,6 +101,7 @@ function ResultColumn({ active }: { active: number | null }) {
   )
 }
 
+/** Check page: submit a forwarded message, then open its card. */
 export default function Check() {
   const { t } = useI18n()
   const { c } = useC()

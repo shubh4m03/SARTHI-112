@@ -16,6 +16,7 @@ STRONG_CONFIDENCE = 0.8
 def incident_type_check(
     ex: ExtractionResult, text: str, img: ImageAnalysis | None
 ) -> VerificationCheck:
+    """Check the stated incident type against the user's words and the photo's reading."""
     said = ex.incident_type.value
     ok = said not in (None, IncidentType.UNKNOWN) and is_grounded(ex.incident_type.quote, text)
     seen = img.incident_type if img and img.incident_type is not IncidentType.UNKNOWN else None
@@ -72,6 +73,7 @@ def incident_type_check(
 
 
 def people_check(ex: ExtractionResult, text: str, img: ImageAnalysis | None) -> VerificationCheck:
+    """Check the stated people count against the minimum visible in the photo."""
     n = ex.people_involved.value
     ok = n is not None and is_grounded(ex.people_involved.quote, text)
     m = img.visible_people_min if img else None
@@ -121,6 +123,10 @@ def condition_checks(
     img: ImageAnalysis | None,
     text: str,
 ) -> list[VerificationCheck]:
+    """One check per claimed or visible condition code, with field `prefix` + code.
+
+    Photo-only codes are UNCONFIRMED and ungrounded, so they never reach the script.
+    """
     out: dict[str, VerificationCheck] = {}
     for c in claims:
         code = c.code.value

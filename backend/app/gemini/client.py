@@ -43,12 +43,16 @@ class _Retryable(Exception):
 
 
 class Answer(NamedTuple):
+    """One model answer: raw JSON text, the model that produced it, and live or cache."""
+
     text: str
     model: str  # the model that answered (for a cache hit: the model whose answer it was)
     source: Literal["live", "cache"] = "live"
 
 
 class LLM(Protocol):
+    """Anything that can answer a prompt with schema-constrained JSON (real or fake)."""
+
     async def generate_json(
         self,
         *,
@@ -57,7 +61,9 @@ class LLM(Protocol):
         parts: list[Any],
         schema: dict[str, Any],
         accept: Callable[[str], bool] | None = None,
-    ) -> Answer: ...
+    ) -> Answer:
+        """Return a JSON answer for `parts` under `system`, constrained by `schema`."""
+        ...
 
 
 def _thinking(model: str) -> types.ThinkingConfig:
@@ -68,6 +74,7 @@ def _thinking(model: str) -> types.ThinkingConfig:
 
 
 def build_config(model: str, system: str, schema: dict[str, Any]) -> types.GenerateContentConfig:
+    """Generation config: temperature 0.2, JSON output under `schema`, minimal thinking."""
     return types.GenerateContentConfig(
         system_instruction=system,
         temperature=0.2,
@@ -99,7 +106,10 @@ def _is_retryable(exc: BaseException) -> bool:
 
 
 class GeminiClient:
+    """The real LLM: Gemini Developer API with cache, daily cap and one model fallback."""
+
     def __init__(self) -> None:
+        """Read primary and fallback models from settings; the SDK client is created lazily."""
         s = get_settings()
         self.models = list(dict.fromkeys([s.gemini_model, s.gemini_fallback_model]))
         self.model = self.models[0]
@@ -108,6 +118,7 @@ class GeminiClient:
 
     @property
     def client(self) -> genai.Client:
+        """The google-genai client, built on first use from the API key and API version."""
         if self._client is None:
             s = get_settings()
             self._client = genai.Client(
@@ -209,6 +220,7 @@ _llm: LLM | None = None
 
 
 def get_llm() -> LLM:
+    """The process-wide LLM, creating a GeminiClient on first use."""
     global _llm  # noqa: PLW0603  # process-wide singleton client, reset only by tests
     if _llm is None:
         _llm = GeminiClient()
@@ -216,5 +228,6 @@ def get_llm() -> LLM:
 
 
 def set_llm(llm: LLM | None) -> None:
+    """Replace the process-wide LLM (tests); None makes the next get_llm build a new one."""
     global _llm  # noqa: PLW0603  # process-wide singleton client, reset only by tests
     _llm = llm

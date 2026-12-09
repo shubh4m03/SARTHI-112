@@ -647,6 +647,7 @@ function loadScriptFont(lang: Lang): void {
   load().catch(() => loadedFonts.delete(lang)) // offline before the chunk was cached: system fonts render it
 }
 
+/** Provides the current language (persisted in localStorage) and string lookups to the tree. */
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Lang>(() => {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('lang') : null
@@ -663,6 +664,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ lang, setLang, t, tk }}>{children}</Ctx.Provider>
 }
 
+/** Returns the i18n context; throws when used outside I18nProvider. */
 export function useI18n(): I18n {
   const v = useContext(Ctx)
   if (!v) throw new Error('useI18n outside provider')

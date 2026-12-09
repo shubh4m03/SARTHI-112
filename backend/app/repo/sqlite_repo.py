@@ -79,7 +79,10 @@ def _is_ephemeral(path: Path) -> bool:
 
 
 class SqliteRepo:
+    """Repo backed by one SQLite connection, used from worker threads under a lock."""
+
     def __init__(self, path: Path) -> None:
+        """Open the database at `path`, falling back to the temp directory if it is not writable."""
         try:
             conn = _open(path)
             self.path = path
@@ -100,6 +103,7 @@ class SqliteRepo:
         self._last_purge = time.monotonic()
 
     def close(self) -> None:
+        """Close the database connection."""
         with self._lock:
             self._conn.close()
 
@@ -113,6 +117,8 @@ class SqliteRepo:
     # ------------------------------------------------------------------ chains
 
     async def list_chains(self) -> list[AlertChain]:
+        """Every chain except demo sessions, in insertion order."""
+
         def q(c: sqlite3.Connection) -> list[str]:
             rows = c.execute(
                 "SELECT data FROM chains WHERE substr(chain_id, 1, ?) != ? ORDER BY rowid",
@@ -123,6 +129,8 @@ class SqliteRepo:
         return [AlertChain.model_validate_json(d) for d in await self._run(q)]
 
     async def get_chain(self, chain_id: str) -> AlertChain | None:
+        """The chain with this id, or None."""
+
         def q(c: sqlite3.Connection) -> str | None:
             row = c.execute("SELECT data FROM chains WHERE chain_id = ?", (chain_id,)).fetchone()
             return None if row is None else str(row[0])
@@ -131,6 +139,7 @@ class SqliteRepo:
         return None if data is None else AlertChain.model_validate_json(data)
 
     async def put_chain(self, chain: AlertChain) -> None:
+        """Insert or replace a chain by its id, keeping its original rowid."""
         data = chain.model_dump_json()
 
         def q(c: sqlite3.Connection) -> None:
@@ -146,6 +155,8 @@ class SqliteRepo:
     async def append_message(
         self, chain_id: str, msg: CapMessage, expected_count: int | None = None
     ) -> AlertChain:
+        """Append `msg` in one IMMEDIATE transaction; see Repo.append_message."""
+
         def q(c: sqlite3.Connection) -> AlertChain:
             c.execute("BEGIN IMMEDIATE")
             try:
@@ -175,6 +186,7 @@ class SqliteRepo:
     # ------------------------------------------------------------------ cards
 
     async def put_card(self, card: StoredCard) -> None:
+        """Upsert a card, purging expired rows at most once per PURGE_EVERY_S."""
         data = card.model_dump_json()
         expires = iso_utc(card.expire_at)
 
@@ -191,6 +203,7 @@ class SqliteRepo:
             await self.purge_expired(now_utc())
 
     async def get_card(self, id_hash: str) -> StoredCard | None:
+        """The card with this id hash, or None when missing or expired."""
         now = iso_utc(now_utc())
 
         def q(c: sqlite3.Connection) -> str | None:
@@ -203,6 +216,7 @@ class SqliteRepo:
         return None if data is None else StoredCard.model_validate_json(data)
 
     async def chain_in_use(self, chain_id: str, now: datetime) -> bool:
+        """True when an unexpired card was checked against this chain."""
         moment = iso_utc(now)
 
         def q(c: sqlite3.Connection) -> bool:
@@ -216,6 +230,7 @@ class SqliteRepo:
         return await self._run(q)
 
     async def count_cards_since(self, since: datetime, now: datetime) -> int:
+        """Count unexpired cards created at or after `since`."""
         moment = iso_utc(now)
 
         def q(c: sqlite3.Connection) -> list[str]:
@@ -230,6 +245,8 @@ class SqliteRepo:
     # ------------------------------------------------------------------ gemini usage
 
     async def incr_gemini_calls(self, day: str) -> int:
+        """Add one to the call count for `day` in one transaction and return the new count."""
+
         def q(c: sqlite3.Connection) -> int:
             c.execute("BEGIN IMMEDIATE")
             try:
@@ -248,6 +265,8 @@ class SqliteRepo:
         return await self._run(q)
 
     async def get_gemini_calls(self, day: str) -> int:
+        """The call count for `day` (0 when none recorded)."""
+
         def q(c: sqlite3.Connection) -> int:
             row = c.execute("SELECT calls FROM gemini_usage WHERE day = ?", (day,)).fetchone()
             return 0 if row is None else int(row[0])
@@ -257,6 +276,7 @@ class SqliteRepo:
     # ------------------------------------------------------------------ housekeeping
 
     async def purge_expired(self, now: datetime) -> int:
+        """Delete expired cards, demo chains, old usage days, stale headlines and log rows."""
         self._last_purge = time.monotonic()
         moment = iso_utc(now)
         cutoff = usage_cutoff_day(now)
@@ -293,6 +313,7 @@ class SqliteRepo:
     # ------------------------------------------------------------------ headlines
 
     async def put_headline(self, headline: Headline) -> None:
+        """Insert or replace a headline by its id."""
         args = (
             headline.id,
             headline.model_dump_json(),
@@ -311,6 +332,8 @@ class SqliteRepo:
         await self._run(q)
 
     async def get_headline(self, headline_id: str) -> Headline | None:
+        """The headline with this id, or None."""
+
         def q(c: sqlite3.Connection) -> str | None:
             row = c.execute("SELECT data FROM headlines WHERE id = ?", (headline_id,)).fetchone()
             return None if row is None else str(row[0])
@@ -319,12 +342,15 @@ class SqliteRepo:
         return None if data is None else Headline.model_validate_json(data)
 
     async def list_headlines(self) -> list[Headline]:
+        """Every stored headline, in insertion order."""
+
         def q(c: sqlite3.Connection) -> list[str]:
             return [r[0] for r in c.execute("SELECT data FROM headlines ORDER BY rowid")]
 
         return [Headline.model_validate_json(d) for d in await self._run(q)]
 
     async def add_headline_for_card(self, headline: Headline) -> bool:
+        """Insert unless a headline already links the same card hash; False if one does."""
         args = (
             headline.id,
             headline.model_dump_json(),
@@ -345,6 +371,7 @@ class SqliteRepo:
         return await self._run(q)
 
     async def append_moderation(self, entry: ModerationEntry) -> None:
+        """Add an entry to the moderation log."""
         args = (entry.model_dump_json(), iso_utc(entry.at))
 
         def q(c: sqlite3.Connection) -> None:
@@ -353,6 +380,8 @@ class SqliteRepo:
         await self._run(q)
 
     async def list_moderation(self) -> list[ModerationEntry]:
+        """The moderation log, oldest first."""
+
         def q(c: sqlite3.Connection) -> list[str]:
             return [r[0] for r in c.execute("SELECT data FROM moderation_log ORDER BY seq")]
 

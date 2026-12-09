@@ -14,6 +14,7 @@ export const FIRST_AID_TYPES: string[] = Object.keys(CARDS)
 /** Backend IncidentType values without a specific card; they get the GENERAL card. */
 const GENERAL_TYPES = new Set(['MEDICAL', 'VIOLENCE_THREAT', 'OTHER', 'UNKNOWN'])
 
+/** First-aid steps and attribution for an incident type in `lang`; null when no card applies. */
 export function firstAidFor(type: string, lang: Lang): { steps: string[]; attribution: string } | null {
   const card = Object.hasOwn(CARDS, type) ? CARDS[type] : GENERAL_TYPES.has(type) ? CARDS.GENERAL : undefined
   if (!card) return null

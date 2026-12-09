@@ -6,6 +6,7 @@ import structlog
 
 
 def configure_logging() -> None:
+    """Configure stdlib logging and structlog to emit one JSON object per line at INFO."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     # httpx logs full request URLs at INFO, which could carry API keys or user content
     # in query strings. Keep third-party HTTP clients at WARNING.

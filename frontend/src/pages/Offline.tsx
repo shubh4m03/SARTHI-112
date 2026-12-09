@@ -45,6 +45,7 @@ function savedStatus(verdict: Verdict | null): StampStatus {
   return 'OFFLINE'
 }
 
+/** Offline help page: emergency numbers, contacts, location and saved cards. */
 export default function Offline() {
   const { o, ok, lang } = useO()
   const { hash } = useLocation()

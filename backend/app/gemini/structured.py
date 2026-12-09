@@ -47,15 +47,19 @@ FIX_SCHEMA = (
 
 @dataclass(frozen=True)
 class Outcome[T: BaseModel]:
+    """A validated answer (None means fail closed) plus the AI metadata for the card."""
+
     value: T | None
     ai: AiMeta
 
 
 def unavailable(*, busy: bool) -> AiMeta:
+    """AI metadata for a step with no usable answer; `busy` marks quota/outage/cap."""
     return AiMeta(source="unavailable", model=None, prompt_version=PROMPT_VERSION, busy=busy)
 
 
 def sample_meta() -> AiMeta:
+    """AI metadata for an answer served from a recorded demo sample."""
     return AiMeta(source="sample", model=None, prompt_version=PROMPT_VERSION)
 
 

@@ -91,6 +91,7 @@ export interface DraftInput {
   lang: Lang
 }
 
+/** Stores a report draft on the device (coarsened GPS, image only under the size cap) and returns it. */
 export async function addDraft(input: DraftInput, capturedAt = new Date()): Promise<Draft> {
   const draft: Draft = {
     id: `${capturedAt.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -116,6 +117,7 @@ export async function listDrafts(): Promise<Draft[]> {
   return all.sort((a, b) => a.capturedAt.localeCompare(b.capturedAt))
 }
 
+/** Deletes a stored draft by id. */
 export function deleteDraft(id: string): Promise<void> {
   return kv().del(id)
 }

@@ -21,11 +21,13 @@ SESSION_ID = re.compile(r"demo-[A-Za-z0-9_-]{8,32}")
 @router.post("/demo/start", status_code=201)
 @limiter.limit("5/minute")
 async def start(request: Request, repo: Repo = Depends(get_repo)) -> dict[str, str]:
+    """Start a self-running demo session and return its id."""
     return {"session_id": await start_demo(repo, now_utc())}
 
 
 @router.get("/demo/{session_id}", response_model=None)
 async def get_demo(session_id: str, request: Request, repo: Repo = Depends(get_repo)) -> Response:
+    """A demo session's current view; 304 when the ETag still matches, 404 if unknown."""
     view = (
         await demo_view(repo, session_id, now_utc()) if SESSION_ID.fullmatch(session_id) else None
     )

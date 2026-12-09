@@ -16,6 +16,8 @@ MIN_SECRET_LEN = {"gemini_api_key": 1, "card_hmac_key": 32, "console_admin_token
 
 
 class Settings(BaseSettings):
+    """Application settings loaded from the environment and an optional `.env` file."""
+
     # hide_input_in_errors: a startup ValidationError must never print a secret.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
@@ -68,4 +70,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return the process-wide Settings, built once from the environment and cached."""
     return Settings()  # required fields come from the environment

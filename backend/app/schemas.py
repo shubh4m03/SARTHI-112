@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Status(StrEnum):
+    """Verification status of one claimed field."""
+
     VERIFIED = "VERIFIED"  # independent evidence agrees
     CORROBORATED = "CORROBORATED"  # two of the user's own sources agree
     USER_CONFIRMED = "USER_CONFIRMED"
@@ -19,6 +21,8 @@ class Status(StrEnum):
 
 
 class IncidentType(StrEnum):
+    """Kind of incident a witness report describes."""
+
     ROAD_CRASH = "ROAD_CRASH"
     FIRE = "FIRE"
     FLOOD = "FLOOD"
@@ -31,6 +35,8 @@ class IncidentType(StrEnum):
 
 
 class ConditionCode(StrEnum):
+    """Victim conditions and scene hazards a report or image can mention."""
+
     BLEEDING = "BLEEDING"
     HEAVY_BLEEDING = "HEAVY_BLEEDING"
     UNCONSCIOUS = "UNCONSCIOUS"
@@ -77,36 +83,48 @@ class ClaimDirection(StrEnum):
 
 
 class GroundedStr(BaseModel):
+    """A string read from the input, with its verbatim quote and a confidence."""
+
     value: str | None = None
     quote: str | None = None
     confidence: float = Field(default=0.0, ge=0, le=1)
 
 
 class GroundedInt(BaseModel):
+    """A count (0-500) read from the input, with its verbatim quote and a confidence."""
+
     value: int | None = Field(default=None, ge=0, le=500)
     quote: str | None = None
     confidence: float = Field(default=0.0, ge=0, le=1)
 
 
 class GroundedIncidentType(BaseModel):
+    """An incident type read from the input, with its verbatim quote and a confidence."""
+
     value: IncidentType | None = None
     quote: str | None = None
     confidence: float = Field(default=0.0, ge=0, le=1)
 
 
 class GroundedHazard(BaseModel):
+    """A hazard read from the input, with its verbatim quote and a confidence."""
+
     value: Hazard | None = None
     quote: str | None = None
     confidence: float = Field(default=0.0, ge=0, le=1)
 
 
 class GroundedDirection(BaseModel):
+    """A claim direction read from the input; null is read as UNKNOWN."""
+
     value: ClaimDirection | None = ClaimDirection.UNKNOWN  # null is read as UNKNOWN
     quote: str | None = None
     confidence: float = Field(default=0.0, ge=0, le=1)
 
 
 class ConditionClaim(BaseModel):
+    """One condition or hazard claimed in a report, with its supporting quote."""
+
     code: ConditionCode
     description: str = ""
     quote: str | None = None
@@ -143,12 +161,16 @@ class ClaimExtraction(BaseModel):
 
 
 class Detection(BaseModel):
+    """One labelled bounding box found in an image."""
+
     label: str
     box_2d: list[int] = Field(min_length=4, max_length=4)
     supports: str = ""
 
 
 class ImageAnalysis(BaseModel):
+    """Gemini's structured reading of an uploaded image."""
+
     model_config = ConfigDict(extra="ignore")
     incident_type: IncidentType = IncidentType.UNKNOWN
     visible_people_min: int | None = Field(default=None, ge=0, le=500)
@@ -162,6 +184,8 @@ class ImageAnalysis(BaseModel):
 
 
 class Transcript(BaseModel):
+    """A speech transcript and its detected language."""
+
     transcript: str = ""
     language: str = "und"
 
@@ -188,6 +212,8 @@ Source = Literal["voice", "text", "image", "gps", "official_alert", "registry", 
 
 
 class VerificationCheck(BaseModel):
+    """The verification result for one claimed field, with its sources and reason."""
+
     field: str
     claim: str
     status: Status
@@ -197,6 +223,8 @@ class VerificationCheck(BaseModel):
 
 
 class GeoPoint(BaseModel):
+    """A latitude/longitude point with optional accuracy in metres."""
+
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     accuracy_m: float | None = Field(default=None, ge=0)
@@ -206,12 +234,16 @@ class GeoPoint(BaseModel):
 
 
 class MsgType(StrEnum):
+    """CAP 1.2 message type."""
+
     ALERT = "Alert"
     UPDATE = "Update"
     CANCEL = "Cancel"
 
 
 class Severity(StrEnum):
+    """CAP 1.2 severity level."""
+
     EXTREME = "Extreme"
     SEVERE = "Severe"
     MODERATE = "Moderate"
@@ -246,12 +278,16 @@ class CapMessage(BaseModel):
 
 
 class AlertChain(BaseModel):
+    """An ordered chain of CAP messages for one alert (original, updates, cancel)."""
+
     chain_id: str
     messages: list[CapMessage] = Field(min_length=1)
     demo_sample: bool = True
 
 
 class ChainState(StrEnum):
+    """Derived state of an alert chain."""
+
     ACTIVE = "ACTIVE"
     UPDATED = "UPDATED"
     CANCELLED = "CANCELLED"
@@ -260,6 +296,8 @@ class ChainState(StrEnum):
 
 
 class ChainStatus(BaseModel):
+    """Derived status of an alert chain: state, current message and integrity."""
+
     chain_id: str
     state: ChainState
     current: CapMessage  # the latest non-cancel message: what the alert said
@@ -275,12 +313,16 @@ class ChainStatus(BaseModel):
 
 
 class Priority(StrEnum):
+    """Priority of a witness incident card."""
+
     CRITICAL = "CRITICAL"
     HIGH = "HIGH"
     MEDIUM = "MEDIUM"
 
 
 class Verdict(StrEnum):
+    """Check-mode verdict on a forwarded message against the official registry."""
+
     OFFICIAL_ACTIVE = "OFFICIAL_ACTIVE"
     OFFICIAL_UPDATED = "OFFICIAL_UPDATED"
     OFFICIAL_CANCELLED = "OFFICIAL_CANCELLED"
@@ -291,6 +333,8 @@ class Verdict(StrEnum):
 
 
 class Action(StrEnum):
+    """What the user should do about a forwarded message."""
+
     FOLLOW_OFFICIAL = "FOLLOW_OFFICIAL"
     STAND_DOWN = "STAND_DOWN"
     DO_NOT_FORWARD = "DO_NOT_FORWARD"
@@ -298,6 +342,8 @@ class Action(StrEnum):
 
 
 class RiskDecision(BaseModel):
+    """Recommended action and tone for a card; the Call 112 action is always present."""
+
     action: Action
     tone: Literal["urgent", "caution", "calm"]
     share_ok: bool
@@ -307,18 +353,24 @@ class RiskDecision(BaseModel):
 
 
 class ClarifyingQuestion(BaseModel):
+    """A follow-up question for a missing field, with text per language."""
+
     id: str
     text: dict[str, str]  # en / hi / pa
     field: str
 
 
 class FirstAid(BaseModel):
+    """Attributed first-aid steps, keyed by language."""
+
     id: str
     attribution: dict[str, str]
     steps: dict[str, list[str]]
 
 
 class IncidentCard(BaseModel):
+    """Witness-mode card: verified fields, priority, operator script and first aid."""
+
     incident_type: IncidentType
     priority: Priority
     fields: list[VerificationCheck]
@@ -347,6 +399,8 @@ class CheckSnapshot(BaseModel):
 
 
 class StoredCard(BaseModel):
+    """A card as persisted: a Check snapshot or a Witness incident card, with expiry."""
+
     id_hash: str
     kind: Literal["check", "witness"]
     created_at: datetime
@@ -357,6 +411,8 @@ class StoredCard(BaseModel):
 
 
 class HistoryEntry(BaseModel):
+    """One message in an alert chain's public history."""
+
     identifier: str
     msg_type: MsgType
     sent: datetime
@@ -366,6 +422,8 @@ class HistoryEntry(BaseModel):
 
 
 class OfficialView(BaseModel):
+    """Public view of the matched official alert chain, with its history."""
+
     chain_id: str
     state: ChainState
     sender: str
@@ -406,6 +464,8 @@ class CardView(BaseModel):
 
 
 class CheckRequest(BaseModel):
+    """Check request body: forwarded text or a demo sample id, plus optional location."""
+
     text: str = Field(default="", max_length=2000)
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
@@ -421,11 +481,15 @@ class CheckRequest(BaseModel):
 
 
 class CheckResponse(BaseModel):
+    """Check response: the public card and the claim extraction behind it."""
+
     card: CardView
     extraction: ClaimExtraction
 
 
 class ConsoleUpdate(BaseModel):
+    """Console request body for issuing an Update to an alert chain."""
+
     headline: str | None = Field(default=None, max_length=300)
     instruction: str | None = Field(default=None, max_length=1000)
     description: str | None = Field(default=None, max_length=2000)
@@ -434,10 +498,14 @@ class ConsoleUpdate(BaseModel):
 
 
 class ConsoleCancel(BaseModel):
+    """Console request body for cancelling an alert chain."""
+
     note: str = Field(default="Cancelled by issuing authority.", max_length=500)
 
 
 class ClarifyRequest(BaseModel):
+    """Request body answering a clarifying question for an analysed report."""
+
     analysis_token: str = Field(max_length=20000)
     question_id: str = Field(max_length=64)
     answer: Literal["yes", "no", "not_sure"]

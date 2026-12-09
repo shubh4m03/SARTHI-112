@@ -1,5 +1,8 @@
-"""Demo headlines: three SIMULATED official notices linked to the demo chains and one example
-community headline. Idempotent: a seed row is rewritten only when missing or expired."""
+"""Demo headlines.
+
+Three SIMULATED official notices linked to the demo chains and one example community
+headline. Idempotent: a seed row is rewritten only when missing or expired.
+"""
 
 from datetime import datetime, timedelta
 
@@ -49,6 +52,7 @@ OFFICIAL = (
 
 
 def seed_rows(now: datetime) -> list[Headline]:
+    """Build the approved SIMULATED demo headlines, expiring SEED_TTL after `now`."""
     rows = [
         Headline(
             id=hid,
@@ -91,6 +95,10 @@ def seed_rows(now: datetime) -> list[Headline]:
 
 
 async def seed_headlines(repo: Repo, now: datetime, *, force: bool = False) -> int:
+    """Write demo headlines that are missing or expired (all with `force`).
+
+    Rows linked to a chain that does not exist are skipped. Returns rows written.
+    """
     written = 0
     for row in seed_rows(now):
         current = await repo.get_headline(row.id)

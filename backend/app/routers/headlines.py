@@ -27,6 +27,7 @@ PENDING_TTL_H = 24
 
 
 async def views_for(repo: Repo, rows: list[Headline]) -> list[tuple[Headline, HeadlineView]]:
+    """Pair each headline with its public view, fetching each linked chain once."""
     now = now_utc()
     chains: dict[str, AlertChain | None] = {}
     out = []
@@ -46,6 +47,7 @@ async def views_for(repo: Repo, rows: list[Headline]) -> list[tuple[Headline, He
 
 @router.get("/headlines", response_model=None)
 async def list_headlines(request: Request, repo: Repo = Depends(get_repo)) -> Response:
+    """The public feed of approved headlines; 304 when the client's ETag still matches."""
     rows = approved(await repo.list_headlines())
     body = build_feed(await views_for(repo, rows), now_utc())
     etag = weak_etag(body)

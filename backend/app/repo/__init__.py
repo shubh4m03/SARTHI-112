@@ -42,5 +42,6 @@ def get_repo() -> Repo:
 
 
 def set_repo(repo: Repo | None) -> None:
+    """Replace the process-wide repository (tests pass None to reset it)."""
     global _repo  # noqa: PLW0603  # process-wide repository singleton, reset only by tests
     _repo = repo

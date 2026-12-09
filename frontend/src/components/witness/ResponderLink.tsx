@@ -8,6 +8,7 @@ import { errorKey } from './helpers'
 
 const QrBlock = lazy(() => import('@/components/QrBlock'))
 
+/** Absolute URL of the responder card page for `cardId`. */
 export const responderUrl = (cardId: string) => `${window.location.origin}/c/${encodeURIComponent(cardId)}`
 
 /** Make a read-only responder card (24 h) from the current analysis. */

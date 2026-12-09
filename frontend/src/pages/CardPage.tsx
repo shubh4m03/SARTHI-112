@@ -349,6 +349,7 @@ function Share({ url }: { url: string }) {
   )
 }
 
+/** Card content: verdict ticket, checks, official source, footnotes and share; `offline` greys the status. */
 export function CardBody({
   card,
   changedAt,
@@ -575,6 +576,7 @@ export function CardBody({
   )
 }
 
+/** Route /c/:id: live card view with offline fallback to the saved copy. */
 export default function CardPage() {
   const { id = '' } = useParams()
   const { t, tk } = useI18n()

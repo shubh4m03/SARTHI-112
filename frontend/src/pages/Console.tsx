@@ -265,6 +265,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
   )
 }
 
+/** SIMULATED authority console: sign-in, then the desk; the token is kept in memory only. */
 export default function Console() {
   // Token lives in React state only: never in storage, gone on reload or sign-out.
   const [token, setToken] = useState('')

@@ -21,6 +21,7 @@ async def check(
     llm: LLM = Depends(get_llm),
     repo: Repo = Depends(get_repo),
 ) -> CheckResponse:
+    """Check a forwarded message (or a canned sample) against the alert registry."""
     guard.bind_client(client_ip(request))  # per-client Gemini allowance (hashed)
     # With a sample_id the server's canonical sample text is used and `text` is ignored.
     sample = get_sample(body.sample_id, "check") if body.sample_id else None

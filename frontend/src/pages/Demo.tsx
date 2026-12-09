@@ -128,6 +128,7 @@ function liveMessage(action: CardView | null): string {
   return status === 'VERIFIED' ? 'Card status: verified, official order active.' : `Card status: ${status.toLowerCase()}.`
 }
 
+/** Demo page: starts a demo session and polls it, showing the tickets and timeline as they change. */
 export default function Demo() {
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)

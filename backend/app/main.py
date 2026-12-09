@@ -45,6 +45,7 @@ REQUEST_ID = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Log Gemini config, purge expired rows and seed demo data on startup; never block it."""
     settings = get_settings()
     # No startup call to Gemini (it would spend free-tier quota): log the configured names.
     log.info(
@@ -73,6 +74,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    """Build the FastAPI app with middleware, error handlers, API routers and the SPA."""
     configure_logging()
     settings = get_settings()
     app = FastAPI(
@@ -153,8 +155,10 @@ SERVICE_WORKER = re.compile(r"(sw|registerSW|workbox-[A-Za-z0-9_-]+)\.js")
 
 
 def _mount_spa(app: FastAPI, static_dir: Path) -> None:
-    """Serve the built React app. Hashed assets cache forever; index.html and the service
-    worker never cache."""
+    """Serve the built React app.
+
+    Hashed assets cache forever; index.html and the service worker never cache.
+    """
     root = static_dir.resolve()
 
     @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)

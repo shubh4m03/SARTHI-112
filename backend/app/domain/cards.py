@@ -28,10 +28,12 @@ def new_card_id() -> tuple[str, str]:
 
 
 def hash_card_id(card_id: str) -> str:
+    """Return the SHA-256 hex digest of a share id (the key cards are stored under)."""
     return hashlib.sha256(card_id.encode()).hexdigest()
 
 
 def official_view(chain: AlertChain, status: ChainStatus, now: datetime) -> OfficialView:
+    """Build the public view of an alert chain's derived status, including its history."""
     cur = status.current
     # A cancellation's own words replace what the alert said; severity/area stay for context.
     words = status.cancel or cur
@@ -58,6 +60,17 @@ def official_view(chain: AlertChain, status: ChainStatus, now: datetime) -> Offi
 def build_view(
     card_id: str, stored: StoredCard, chain: AlertChain | None, now: datetime
 ) -> CardView:
+    """Derive a card's public view from its stored snapshot and the chain's status now.
+
+    Args:
+        card_id: Public share id returned as the view's id.
+        stored: Stored card (witness report and/or check snapshot).
+        chain: Matched alert chain, or None when the check matched nothing.
+        now: Clock used to derive the chain's current state.
+
+    Returns:
+        The card view with verdict, risk decision and official status recomputed.
+    """
     view = CardView(
         id=card_id,
         kind=stored.kind,
@@ -113,5 +126,6 @@ def _direction_now(field: VerificationCheck, contradicts: bool) -> VerificationC
 
 
 def etag_for(view: CardView) -> str:
+    """Return a strong ETag (quoted, 32 hex chars) for the serialized view."""
     body = view.model_dump_json().encode()
     return '"' + hashlib.sha256(body).hexdigest()[:32] + '"'

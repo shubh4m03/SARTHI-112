@@ -54,7 +54,10 @@ MultiPartParser.spool_max_size = MAX_BODY_BYTES
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Enforce the request body cap and add security headers to every response."""
+
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        """Reject oversized or length-less bodies, run the app, then set security headers."""
         length = request.headers.get("content-length")
         if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
             response: Response = JSONResponse({"detail": "Request too large."}, status_code=413)
@@ -138,6 +141,11 @@ AUDIO_MAGIC = (b"\x1aE\xdf\xa3", b"OggS", b"RIFF", b"ID3", b"\xff\xfb", b"\xff\x
 
 
 def validate_audio(data: bytes) -> bytes:
+    """Return `data` if it is a supported audio file within the size cap.
+
+    Raises:
+        HTTPException: 413 if too large, 415 if the magic bytes are not a known audio format.
+    """
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(status_code=413, detail="Audio is too large.")
     is_mp4 = len(data) > 12 and data[4:8] == b"ftyp"
@@ -166,6 +174,11 @@ def sign_payload(payload: dict[str, Any], ttl_s: int | None = None) -> str:
 
 
 def verify_payload(token: str) -> dict[str, Any]:
+    """Return the payload of a token made by `sign_payload`.
+
+    Raises:
+        HTTPException: 400 if the token is malformed, its signature is wrong, or it has expired.
+    """
     try:
         body_b64, sig_b64 = token.split(".", 1)
         raw = _unb64(body_b64)
@@ -200,6 +213,13 @@ class ConsoleLockout:
         window_s: float = CONSOLE_LOCKOUT_S,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """Create an empty tracker.
+
+        Args:
+            max_failures: Failures inside the window that lock an IP out.
+            window_s: Sliding window length in seconds.
+            clock: Monotonic time source (injectable for tests).
+        """
         self.max_failures = max_failures
         self.window_s = window_s
         self.clock = clock
@@ -217,6 +237,7 @@ class ConsoleLockout:
         return hits
 
     def locked(self, ip: str) -> bool:
+        """Return True if `ip` has reached `max_failures` inside the window."""
         with self._lock:
             return len(self._recent(ip, self.clock())) >= self.max_failures
 
@@ -234,6 +255,7 @@ class ConsoleLockout:
             return len(hits)
 
     def reset(self) -> None:
+        """Forget all recorded failures."""
         with self._lock:
             self._failures.clear()
 
@@ -242,8 +264,11 @@ console_lockout = ConsoleLockout()
 
 
 def check_console_token(request: Request, authorization: str) -> None:
-    """Bearer-token guard for the issuing-authority console: 429 while locked out, else 401 on
-    any missing or wrong token (constant-time compare). Never logs the supplied value."""
+    """Bearer-token guard for the issuing-authority console.
+
+    429 while locked out, else 401 on any missing or wrong token (constant-time compare).
+    Never logs the supplied value.
+    """
     ip = client_ip(request)
     if console_lockout.locked(ip):
         log.warning("console_auth_locked")
@@ -259,4 +284,5 @@ def check_console_token(request: Request, authorization: str) -> None:
 
 
 def require_console(request: Request, authorization: str = Header(default="")) -> None:
+    """FastAPI dependency: check the console bearer token from the Authorization header."""
     check_console_token(request, authorization)

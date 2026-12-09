@@ -5,6 +5,7 @@ import { getAppConfig, type AndroidApk } from '@/lib/api'
 // next mount (e.g. back online) asks again. Anything malformed reads as "not configured".
 let pending: Promise<AndroidApk | null> | null = null
 
+/** Loads the Android APK config once and caches it; a failed fetch is not cached and resolves null. */
 export function loadAndroidApk(): Promise<AndroidApk | null> {
   pending ??= getAppConfig().then(
     (c) => c.android_apk,

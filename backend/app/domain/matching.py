@@ -31,6 +31,7 @@ LIVE = {ChainState.ACTIVE, ChainState.UPDATED, ChainState.UPCOMING}
 
 
 def hazard_score(claimed: Hazard | None, official: Hazard) -> int:
+    """Score hazard agreement: 3 exact, 2 same family, 0 unknown, -1 incompatible."""
     if claimed is None or claimed in (Hazard.UNKNOWN, Hazard.OTHER):
         return 0
     if claimed is official:
@@ -66,6 +67,8 @@ def place_matches(place: str, keywords: list[str]) -> str | None:
 
 @dataclass
 class Match:
+    """A candidate chain with its match score, liveness and reason codes."""
+
     chain: AlertChain
     score: int
     live: bool
@@ -79,6 +82,18 @@ def match_chain(
     gps: GeoPoint | None,
     now: datetime,
 ) -> Match | None:
+    """Return the best-matching alert chain for a forwarded message, or None.
+
+    Args:
+        chains: Alert chains to consider.
+        hazard: Hazard the message claims, if any.
+        place: Place the message names, if any.
+        gps: User's location, if shared.
+        now: Clock used to derive each chain's state.
+
+    Returns:
+        The match ranked highest by (live, score, latest message sent), or None.
+    """
     best: Match | None = None
     best_key: tuple[bool, int, datetime] | None = None
     for chain in chains:

@@ -78,6 +78,7 @@ const pa: Record<Key, string> = {
 const TABLE: Record<Lang, Record<Key, string>> = { en, hi, pa }
 
 export type CKey = Key
+/** Card-string lookup `c` for the current language. */
 export function useC() {
   const { lang } = useI18n()
   const table = TABLE[lang]

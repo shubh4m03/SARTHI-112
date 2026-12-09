@@ -34,6 +34,8 @@ from app.verify.engine import provenance_warnings, run_checks
 
 @dataclass
 class State:
+    """Verified witness state carried between calls inside the signed analysis token."""
+
     checks: list[VerificationCheck]
     gps: GeoPoint | None
     warnings: list[str]
@@ -84,6 +86,22 @@ async def analyze(  # noqa: PLR0917  # mirrors the witness form fields
     captured_at: datetime | None,
     sample: Sample | None = None,
 ) -> tuple[ExtractionResult | None, ImageAnalysis | None, IncidentCard, str]:
+    """Analyse a witness report: extract text and image concurrently, run checks, build a card.
+
+    Args:
+        llm: Gemini client for extraction and vision.
+        repo: Storage for alert chains and demo fixtures.
+        text: The report text (replaced by the sample's text when `sample` is given).
+        image: Optional photo bytes.
+        gps: The reporter's location, if shared.
+        exif_time: Capture time from the photo's EXIF data, if any.
+        captured_at: Capture time reported by the client, if any.
+        sample: A demo sample to run instead of user input.
+
+    Returns:
+        The text extraction (None on failure), the image analysis (None if absent or failed),
+        the incident card, and the signed analysis token for follow-up calls.
+    """
     # A demo sample: the server's own canonical text; its recorded fixture when preferred.
     if sample is not None:
         text = sample.text
@@ -116,6 +134,13 @@ async def analyze(  # noqa: PLR0917  # mirrors the witness form fields
 
 
 def apply_answer(checks: list[VerificationCheck], question_id: str, answer: str) -> None:
+    """Update the checked field a clarifying question was about, in place.
+
+    Args:
+        checks: The current verification checks.
+        question_id: The answered question's id (e.g. `location_conflict`, `condition:SMOKE`).
+        answer: `yes` confirms the field, `no` drops or replaces it, `not_sure` changes nothing.
+    """
     f = by_field(checks)
     kind, _, code = question_id.partition(":")
     field = {
@@ -164,6 +189,11 @@ def apply_answer(checks: list[VerificationCheck], question_id: str, answer: str)
 
 
 def clarify(token: str, question_id: str, answer: str) -> tuple[IncidentCard, str]:
+    """Apply an answer to the open clarifying question; return the new card and token.
+
+    Raises:
+        HTTPException: 409 if `question_id` is not the currently open question.
+    """
     st = _state(token)
     pending = clarifying_question(st.checks, st.asked)
     if pending is None or pending.id != question_id:
@@ -174,6 +204,7 @@ def clarify(token: str, question_id: str, answer: str) -> tuple[IncidentCard, st
 
 
 async def share(repo: Repo, token: str) -> str:
+    """Store the token's card for responders (without its open question); return its id."""
     st = _state(token)
     now = now_utc()
     card = _card(st, now)

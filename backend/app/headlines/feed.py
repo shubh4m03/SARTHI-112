@@ -30,6 +30,7 @@ EARLIER_MAX = 10
 def derive(
     h: Headline, chain: AlertChain | None, now: datetime
 ) -> tuple[HeadlineStatus, ReplacedBy | None]:
+    """Derive a headline's status (and replacement title if superseded) from chain and clock."""
     if now > h.expires_at:
         return HeadlineStatus.EXPIRED, None
     status = derive_status(chain, now) if chain is not None else None
@@ -44,6 +45,17 @@ def derive(
 def to_view(
     h: Headline, chain: AlertChain | None, now: datetime, *, resolved: bool = False
 ) -> HeadlineView:
+    """Build the public view of a headline with its derived status.
+
+    Args:
+        h: Stored headline.
+        chain: Linked alert chain, or None if unlinked or missing.
+        now: Clock used to derive status.
+        resolved: Whether the reporter marked the source incident resolved.
+
+    Returns:
+        The public headline view; the source card id is never included.
+    """
     status, replaced = derive(h, chain, now)
     return HeadlineView(
         id=h.id,
@@ -66,6 +78,7 @@ def to_view(
 
 
 def to_console_view(h: Headline, view: HeadlineView) -> ConsoleHeadlineView:
+    """Extend a public view with the moderation fields shown in the console."""
     return ConsoleHeadlineView(
         **view.model_dump(),
         moderation=h.moderation,
@@ -76,6 +89,7 @@ def to_console_view(h: Headline, view: HeadlineView) -> ConsoleHeadlineView:
 
 
 def is_today(moment: datetime | None, now: datetime) -> bool:
+    """Return True if `moment` falls on the same IST calendar day as `now`."""
     return moment is not None and moment.astimezone(IST).date() == now.astimezone(IST).date()
 
 
@@ -107,9 +121,11 @@ def build_feed(views: list[tuple[Headline, HeadlineView]], now: datetime) -> dic
 
 
 def weak_etag(body: dict[str, Any]) -> str:
+    """Return a weak ETag over the canonical (sorted, compact) JSON of `body`."""
     raw = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
     return 'W/"' + hashlib.sha256(raw).hexdigest()[:32] + '"'
 
 
 def approved(headlines: list[Headline]) -> list[Headline]:
+    """Return only the headlines whose moderation state is APPROVED."""
     return [h for h in headlines if h.moderation is Moderation.APPROVED]

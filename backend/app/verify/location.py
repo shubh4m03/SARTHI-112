@@ -15,6 +15,7 @@ WEAK_GPS_M = 1000
 async def verify_location(
     spoken: GroundedStr, text: str, gps: GeoPoint | None
 ) -> tuple[VerificationCheck, list[str]]:
+    """The location check from the named place (if grounded) and GPS, plus warnings."""
     warnings: list[str] = []
     place = spoken.value if spoken.value and is_grounded(spoken.quote, text) else None
     gps_ev = gps.model_dump() if gps else None

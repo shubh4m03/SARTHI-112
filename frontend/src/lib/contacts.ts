@@ -43,6 +43,7 @@ function clean(list: unknown): Contact[] {
   return out.slice(0, MAX_CONTACTS)
 }
 
+/** Loads saved contacts from localStorage; returns [] when missing, invalid or blocked. */
 export function loadContacts(): Contact[] {
   try {
     const raw = localStorage.getItem(KEY)
@@ -64,6 +65,7 @@ export function saveContacts(c: Contact[]): void {
   }
 }
 
+/** Removes saved contacts from localStorage (no-op when storage is blocked). */
 export function clearContacts(): void {
   try {
     localStorage.removeItem(KEY)

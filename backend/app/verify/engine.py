@@ -26,6 +26,7 @@ ALERT_HAZARDS = {IncidentType.FLOOD: Hazard.FLOOD, IncidentType.FIRE: Hazard.FIR
 def provenance_warnings(
     img: ImageAnalysis | None, exif_time: datetime | None, captured_at: datetime | None
 ) -> list[str]:
+    """Photo provenance warnings: screenshot/stock, and EXIF time vs capture time."""
     if img is None:
         return []
     out = []
@@ -44,6 +45,10 @@ def official_alert_check(
     gps: GeoPoint | None,
     now: datetime,
 ) -> VerificationCheck | None:
+    """An official_alert check if an active alert chain matches the type and place or GPS.
+
+    A grounded UNCONFIRMED or CORROBORATED incident_type check is upgraded to VERIFIED in place.
+    """
     t = checks["incident_type"]
     value = t.evidence.get("value")
     hazard = ALERT_HAZARDS.get(IncidentType(str(value))) if value else None
@@ -80,6 +85,7 @@ async def run_checks(  # noqa: PLR0917  # verification inputs passed straight fr
     chains: list[AlertChain],
     now: datetime,
 ) -> tuple[list[VerificationCheck], list[str]]:
+    """Run every Witness check; returns the checks and warning codes."""
     warnings: list[str] = []
     # Never corroborate with a screenshot or stock photo.
     usable = img is not None and not img.looks_like_screenshot_or_stock

@@ -78,6 +78,7 @@ const MATCHERS = RULES.flatMap(([type, strong, weak]) => [
   .sort((a, b) => [...b.kw].length - [...a.kw].length)
   .map((m) => ({ ...m, re: pattern(m.kw) }))
 
+/** Classifies free text into an incident type by weighted keyword matches; UNKNOWN when nothing matches. */
 export function classifyIncident(text: string): string {
   let rest = norm(text)
   const score = new Map<IncidentType, number>()

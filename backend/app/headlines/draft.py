@@ -41,6 +41,7 @@ def _reported(check: VerificationCheck) -> bool:
 
 
 def usable(check: VerificationCheck) -> bool:
+    """Return True if a check may appear in a draft: plainly confirmed or 'reported'."""
     return check.status in PLAIN or _reported(check)
 
 
@@ -60,6 +61,7 @@ def _incident(checks: dict[str, VerificationCheck]) -> tuple[str, IncidentType |
 
 
 def locality(card: IncidentCard) -> str:
+    """Return the grounded place name, else GPS rounded to 2 dp, else NO_LOCATION."""
     loc = next((c for c in card.fields if c.field == "location"), None)
     place = loc.evidence.get("place") if loc and loc.status is not Status.CONFLICT else None
     if place and loc is not None and loc.evidence.get("grounded"):

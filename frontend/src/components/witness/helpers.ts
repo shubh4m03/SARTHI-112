@@ -13,12 +13,14 @@ export type Gps = { lat: number; lng: number; accuracy_m: number }
 export type Step = 'report' | 'analyzing' | 'result' | 'offline'
 export type Photo = { blob: Blob; url: string; exif: string | null }
 
+/** Maps an API error to a witness string key (rate-limited, invalid, or generic). */
 export function errorKey(e: unknown): WKey {
   if (e instanceof ApiError && e.code === 'rate-limited') return 'errRate'
   if (e instanceof ApiError && e.code === 'invalid') return 'errInvalid'
   return 'errGeneric'
 }
 
+/** Elapsed milliseconds as MM:SS. */
 export function formatElapsed(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000))
   const mm = String(Math.floor(s / 60)).padStart(2, '0')
@@ -37,6 +39,7 @@ export function clip(text: string, n: number): string {
   return chars.length > n ? `${chars.slice(0, n).join('')}…` : chars.join('')
 }
 
+/** Converts a GPS fix to the draft-queue shape, or null. */
 export const toDraftGps = (g: Gps | null) => (g ? { lat: g.lat, lng: g.lng, accuracy: g.accuracy_m } : null)
 
 /** Coordinates as a mono line: "31.25360, 75.70370 · ±20 m". */

@@ -61,12 +61,16 @@ TIMELINE: tuple[tuple[int, str], ...] = (
 
 
 class TimelineStep(BaseModel):
+    """One step of the demo timeline and whether it is done, current or upcoming."""
+
     at_s: int
     label: str
     state: Literal["done", "current", "upcoming"]
 
 
 class DemoView(BaseModel):
+    """Public state of one demo session: timeline and the card ids revealed so far."""
+
     session_id: str
     started_at: datetime
     now: datetime
@@ -76,8 +80,11 @@ class DemoView(BaseModel):
 
 
 def _card_id(session_id: str, role: str) -> str:
-    """Card share ids derive from the session id with the server key: nothing extra is stored,
-    and the forward card's id cannot be guessed before the session reveals it at t+24 s."""
+    """Card share ids derive from the session id with the server key.
+
+    Nothing extra is stored, and the forward card's id cannot be guessed before the session
+    reveals it at t+24 s.
+    """
     key = get_settings().card_hmac_key.get_secret_value().encode()
     digest = hmac.new(key, f"{session_id}:{role}".encode(), hashlib.sha256).digest()
     return base64.urlsafe_b64encode(digest[:16]).decode().rstrip("=")
@@ -111,6 +118,7 @@ def _message(  # noqa: PLR0917  # fixed demo message fields, private helper
 
 
 def demo_chain(session_id: str, started: datetime) -> AlertChain:
+    """Build the session's simulated flood chain: the Alert and its timed Update."""
     return AlertChain(
         chain_id=session_id,
         demo_sample=True,
@@ -175,6 +183,7 @@ def _card(  # noqa: PLR0917  # fixed demo card fields, private helper
 
 
 async def start_demo(repo: Repo, now: datetime) -> str:
+    """Store a new demo chain and its action and forward cards; return the session id."""
     session_id = DEMO_CHAIN_PREFIX + secrets.token_urlsafe(9)
     chain = demo_chain(session_id, now)
     end = now + DEMO_TTL
@@ -205,6 +214,7 @@ def _timeline(elapsed_s: float) -> list[TimelineStep]:
 
 
 async def demo_view(repo: Repo, session_id: str, now: datetime) -> DemoView | None:
+    """Return the session's view at `now`, or None if it is unknown or has expired."""
     if not is_demo_chain(session_id):
         return None
     chain = await repo.get_chain(session_id)

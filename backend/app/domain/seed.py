@@ -24,6 +24,7 @@ def _message(raw: dict[str, Any], now: datetime) -> CapMessage:
 
 
 def load_seed(now: datetime) -> list[AlertChain]:
+    """Load the demo chains from the seed file, with relative times anchored at `now`."""
     raw = json.loads(SEED_FILE.read_text(encoding="utf-8"))
     return [
         AlertChain(
@@ -47,9 +48,11 @@ def _seed_only(current: AlertChain, seed: AlertChain) -> bool:
 
 
 async def _may_reseed(repo: Repo, current: AlertChain, seed: AlertChain, now: datetime) -> bool:
-    """An EXPIRED demo chain is refreshed only when nothing depends on its history: no
-    console-issued message would be lost, and no unexpired card derives its status from it
-    (that card would flip from EXPIRED back to ACTIVE with no authority message)."""
+    """An EXPIRED demo chain is refreshed only when nothing depends on its history.
+
+    No console-issued message would be lost, and no unexpired card derives its status from it
+    (that card would flip from EXPIRED back to ACTIVE with no authority message).
+    """
     return (
         _is_expired_demo(current, now)
         and _seed_only(current, seed)

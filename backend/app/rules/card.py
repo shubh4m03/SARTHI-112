@@ -44,26 +44,31 @@ HIGH_TYPES = {
 
 
 def grounded(c: VerificationCheck) -> bool:
+    """True if the check is a plain fact or its value was found in the user's words."""
     return c.status in PLAIN or c.evidence.get("grounded") is True
 
 
 def scriptable(c: VerificationCheck) -> bool:
+    """True if the check may appear in the operator script (plain, or grounded UNCONFIRMED)."""
     return c.status in PLAIN or (
         c.status is Status.UNCONFIRMED and c.evidence.get("grounded") is True
     )
 
 
 def by_field(checks: list[VerificationCheck]) -> dict[str, VerificationCheck]:
+    """Index checks by field name (a later duplicate wins)."""
     return {c.field: c for c in checks}
 
 
 def resolved_type(checks: list[VerificationCheck]) -> IncidentType:
+    """The incident type value on the incident_type check, or UNKNOWN."""
     c = by_field(checks).get("incident_type")
     value = c.evidence.get("value") if c else None
     return IncidentType(str(value)) if value else IncidentType.UNKNOWN
 
 
 def conditions(checks: list[VerificationCheck], prefix: str) -> list[VerificationCheck]:
+    """Checks whose field starts with `prefix` (e.g. "condition:" or "hazard:")."""
     return [c for c in checks if c.field.startswith(prefix)]
 
 
@@ -89,6 +94,10 @@ def _sentence(key: str, lang: str, single_source: bool, **kw: object) -> str:
 
 
 def operator_script(checks: list[VerificationCheck], location: GeoPoint | None) -> dict[str, str]:
+    """The 112 operator script per language, built only from scriptable checks.
+
+    Single-source facts are prefixed "Caller reports"; GPS coordinates are appended if shared.
+    """
     f = by_field(checks)
     t = f.get("incident_type")
     loc = f.get("location")
@@ -204,6 +213,7 @@ def build_incident_card(
     asked: set[str],
     now: datetime,
 ) -> IncidentCard:
+    """Assemble the incident card from verified checks, GPS, warnings and asked questions."""
     itype = resolved_type(checks)
     return IncidentCard(
         incident_type=itype,

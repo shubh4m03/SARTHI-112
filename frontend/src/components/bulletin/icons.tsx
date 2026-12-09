@@ -12,6 +12,7 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS
 
+/** Decorative stroke icon from the named path set. */
 export function Icon({ name, className, strokeWidth = 2 }: { name: IconName; className?: string; strokeWidth?: number }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} aria-hidden="true" className={cn('shrink-0', className)}>

@@ -148,6 +148,7 @@ function codeFor(status: number): ApiErrorCode {
   return 'server'
 }
 
+/** Fetches `path` and returns its JSON body; throws ApiError on a network failure or non-2xx status. */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response
   try {
@@ -159,6 +160,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return (await res.json()) as T
 }
 
+/** Builds a POST RequestInit with a JSON body and Content-Type header. */
 export function jsonInit(body: unknown, headers: Record<string, string> = {}): RequestInit {
   return {
     method: 'POST',
@@ -176,6 +178,7 @@ export interface CheckInput {
   sampleId?: SampleId | null
 }
 
+/** Posts a message to /api/check; a picked sample is sent as sample_id. */
 export function checkMessage(input: CheckInput): Promise<CheckResponse> {
   const { sampleId, ...body } = input
   return request<CheckResponse>('/api/check', jsonInit(sampleId ? { ...body, sample_id: sampleId } : body))
@@ -197,6 +200,7 @@ export type CardFetch =
   | { status: 'not-modified' }
   | { status: 'not-found' }
 
+/** Fetches a card by id, sending If-None-Match when an ETag is given (304 maps to not-modified). */
 export async function fetchCard(id: string, etag?: string | null): Promise<CardFetch> {
   let res: Response
   try {
@@ -510,6 +514,7 @@ export function startDemo(): Promise<{ session_id: string }> {
   return request<{ session_id: string }>('/api/demo/start', { method: 'POST' })
 }
 
+/** Fetches demo session state, sending If-None-Match when an ETag is given (304 maps to not-modified). */
 export async function fetchDemo(sessionId: string, etag?: string | null): Promise<DemoFetch> {
   let res: Response
   try {

@@ -19,7 +19,9 @@ const ACTION_STAMP: Record<Verdict, StampStatus> = {
   CANNOT_CHECK: 'NEEDS_REVIEW',
 }
 
+/** Stamp status for a card's verdict; NEEDS_REVIEW when there is no verdict. */
 export const actionStamp = (card: CardView): StampStatus => (card.verdict ? ACTION_STAMP[card.verdict] : 'NEEDS_REVIEW')
+/** True when the card's risk reasons say it contradicts an active alert. */
 export const contradicts = (card: CardView): boolean => card.risk?.reasons.includes(CONTRADICTS) ?? false
 
 type Session = {

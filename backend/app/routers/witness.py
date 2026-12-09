@@ -34,6 +34,8 @@ router = APIRouter()
 
 
 class AnalyzeResponse(BaseModel):
+    """Result of witness analysis: extractions, the draft card and a signed analysis token."""
+
     extraction: ExtractionResult | None
     image_analysis: ImageAnalysis | None
     card: IncidentCard
@@ -41,11 +43,15 @@ class AnalyzeResponse(BaseModel):
 
 
 class ClarifyResponse(BaseModel):
+    """The card after a clarifying answer, with a refreshed analysis token."""
+
     card: IncidentCard
     analysis_token: str
 
 
 class ShareRequest(BaseModel):
+    """Request to share the card held in an analysis token."""
+
     analysis_token: str = Field(max_length=20000)
 
 
@@ -73,6 +79,7 @@ async def transcribe_audio(
     audio: Annotated[UploadFile, File()],
     llm: LLM = Depends(get_llm),
 ) -> Transcript:
+    """Transcribe an uploaded audio clip; 502 when nothing usable is heard."""
     guard.bind_client(client_ip(request))  # per-client Gemini allowance (hashed)
     data = validate_audio(await _read_limited(audio, MAX_AUDIO_BYTES))
     result = await transcribe(llm, data)
@@ -96,6 +103,7 @@ async def analyze(  # noqa: PLR0917  # FastAPI form fields map one-to-one to par
     llm: LLM = Depends(get_llm),
     repo: Repo = Depends(get_repo),
 ) -> AnalyzeResponse:
+    """Analyze a witness report (text and optional photo) into a draft incident card."""
     guard.bind_client(client_ip(request))  # per-client Gemini allowance (hashed)
     # With a sample_id the server's canonical sample text is used and `text` is ignored.
     sample = get_sample(sample_id, "witness") if sample_id else None
@@ -116,6 +124,7 @@ async def analyze(  # noqa: PLR0917  # FastAPI form fields map one-to-one to par
 
 @router.post("/witness/clarify")
 async def clarify(body: ClarifyRequest) -> ClarifyResponse:
+    """Apply an answer to a clarifying question and return the updated card."""
     card, token = witness.clarify(body.analysis_token, body.question_id, body.answer)
     return ClarifyResponse(card=card, analysis_token=token)
 
@@ -125,4 +134,5 @@ async def clarify(body: ClarifyRequest) -> ClarifyResponse:
 async def share(
     request: Request, body: ShareRequest, repo: Repo = Depends(get_repo)
 ) -> dict[str, str]:
+    """Store the analyzed card and return its share id."""
     return {"card_id": await witness.share(repo, body.analysis_token)}

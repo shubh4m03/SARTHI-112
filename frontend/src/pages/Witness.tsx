@@ -23,6 +23,7 @@ import { useW, type WKey } from '@/lib/witnessStrings'
 
 export { formatClock, formatElapsed, SAMPLE_REPORT, SAMPLE_REPORT_ID } from '@/components/witness/helpers'
 
+/** Witness report flow: report, analyzing, then result or offline draft. */
 export default function Witness() {
   const { lang } = useW()
   const [step, setStep] = useState<Step>('report')

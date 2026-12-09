@@ -64,8 +64,11 @@ def _start_of_ist_day(now: datetime) -> datetime:
 
 @router.get("/overview")
 async def overview(repo: Repo = Depends(get_repo)) -> dict[str, int]:
-    """Desk KPIs: live bulletins, pending community reports, cards issued and alerts changed
-    (UPDATE or CANCEL) since midnight IST."""
+    """Desk KPIs since midnight IST.
+
+    Live bulletins, pending community reports, cards issued and alerts changed
+    (UPDATE or CANCEL) since midnight IST.
+    """
     now = now_utc()
     since = _start_of_ist_day(now)
     headlines = await repo.list_headlines()
@@ -92,6 +95,7 @@ async def overview(repo: Repo = Depends(get_repo)) -> dict[str, int]:
 
 @router.get("/chains")
 async def list_chains(repo: Repo = Depends(get_repo)) -> list[OfficialView]:
+    """Every chain with a valid alert, most recently changed first."""
     now = now_utc()
     views = []
     for chain in await repo.list_chains():
@@ -105,6 +109,7 @@ async def list_chains(repo: Repo = Depends(get_repo)) -> list[OfficialView]:
 async def update_chain(
     chain_id: str, body: ConsoleUpdate, repo: Repo = Depends(get_repo)
 ) -> OfficialView:
+    """Issue an UPDATE for a live alert, optionally extending its expiry."""
     chain = await _load(repo, chain_id)
     now = now_utc()
     status = derive_status(chain, now)
@@ -132,6 +137,7 @@ async def update_chain(
 async def cancel_chain(
     chain_id: str, body: ConsoleCancel, repo: Repo = Depends(get_repo)
 ) -> OfficialView:
+    """Issue a CANCEL for an alert that is not already cancelled."""
     chain = await _load(repo, chain_id)
     now = now_utc()
     status = derive_status(chain, now)

@@ -46,15 +46,18 @@ export function listSavedCards(): SavedCard[] {
     .slice(0, MAX)
 }
 
+/** Returns the saved, unexpired card with this id, or null. */
 export function getSavedCard(id: string): SavedCard | null {
   return read().find((s) => s.id === id) ?? null
 }
 
+/** Saves or replaces a card on the device, keeping the newest 10. */
 export function saveCard(id: string, card: CardView, verifiedAt: number): void {
   const rest = read().filter((s) => s.id !== id)
   write([{ id, card, verifiedAt }, ...rest].sort((a, b) => b.verifiedAt - a.verifiedAt).slice(0, MAX))
 }
 
+/** Removes a saved card by id. */
 export function removeSavedCard(id: string): void {
   const list = read()
   const rest = list.filter((s) => s.id !== id)

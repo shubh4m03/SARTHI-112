@@ -18,6 +18,7 @@ def _library() -> dict[str, Any]:
 
 
 def first_aid_for(incident: IncidentType) -> FirstAid:
+    """The curated first-aid card for this incident type, or the GENERAL card."""
     lib = _library()
     card_id = incident.value if incident.value in SPECIFIC else "GENERAL"
     return FirstAid(id=card_id, attribution=lib["attribution"], steps=lib["cards"][card_id])

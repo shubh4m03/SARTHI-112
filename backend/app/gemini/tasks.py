@@ -1,5 +1,8 @@
-"""The four Gemini tasks. Each returns an Outcome: a validated model (or None to fail closed)
-plus the AI metadata recorded on the card."""
+"""The four Gemini tasks.
+
+Each returns an Outcome: a validated model (or None to fail closed) plus the AI metadata
+recorded on the card.
+"""
 
 import asyncio
 
@@ -16,6 +19,7 @@ FFMPEG_TIMEOUT_S = 15
 
 
 async def extract_claims(llm: LLM, text: str) -> Outcome[ClaimExtraction]:
+    """Check mode: extract the claims in the user's text (wrapped as data)."""
     return await structured(
         llm,
         task="extract_claims",
@@ -26,6 +30,7 @@ async def extract_claims(llm: LLM, text: str) -> Outcome[ClaimExtraction]:
 
 
 async def extract_incident(llm: LLM, text: str) -> Outcome[ExtractionResult]:
+    """Witness mode: extract incident fields, each with its quote, from the user's text."""
     return await structured(
         llm,
         task="extract_incident",
@@ -83,6 +88,7 @@ async def to_flac(audio: bytes) -> bytes | None:
 
 
 async def transcribe(llm: LLM, audio: bytes) -> Outcome[Transcript]:
+    """Transcode audio to FLAC, then transcribe it; fails closed if transcoding fails."""
     flac = await to_flac(audio)
     if flac is None:
         return Outcome(None, unavailable(busy=False))
