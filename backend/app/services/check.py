@@ -23,7 +23,6 @@ from app.schemas import (
     ClaimExtraction,
     GeoPoint,
     Hazard,
-    Source,
     Status,
     StoredCard,
     VerificationCheck,
@@ -110,23 +109,46 @@ def apply_match(
             if c.status is Status.UNCONFIRMED and c.evidence.get("grounded"):
                 c.reason = "No matching official alert was found."
         return
+    _match_hazard(checks, g, match)
+    _match_place(checks, g, match)
+    _match_gps(checks, match, gps)
+    _match_source(checks, g, match)
+    _match_direction(checks, g, match)
+    if checks["claimed_instruction"].status is Status.UNCONFIRMED:
+        checks[
+            "claimed_instruction"
+        ].reason = (
+            "Instructions in forwards are not checked. Follow the official instruction below."
+        )
+
+
+def _match_hazard(checks: dict[str, VerificationCheck], g: Grounded, match: Match) -> None:
+    """Verify (or relate) the hazard against the official alert's event."""
     official = match.chain.messages[0]
-    registry: list[Source] = ["text", "registry"]
     if "hazard_match" in match.reasons and g.hazard:
         checks["hazard"].status = Status.VERIFIED
-        checks["hazard"].sources = registry
+        checks["hazard"].sources = ["text", "registry"]
         checks["hazard"].reason = f"Matches the official alert: {official.event}."
     elif "hazard_related" in match.reasons and g.hazard:
         # Related, not the same hazard: never shown as verified.
         checks["hazard"].reason = f"Related to an official alert about: {official.event}."
+
+
+def _match_place(checks: dict[str, VerificationCheck], g: Grounded, match: Match) -> None:
+    """Verify the named place when it matched a keyword of the official alert area."""
+    official = match.chain.messages[0]
     place_kw = next(
         (r.split(":", 1)[1] for r in match.reasons if r.startswith("place_match:")), None
     )
     if place_kw and g.place:
         checks["place"].status = Status.VERIFIED
-        checks["place"].sources = registry
+        checks["place"].sources = ["text", "registry"]
         checks["place"].reason = f"Inside the official alert area: {official.area_desc}."
         checks["place"].evidence["matched_keyword"] = place_kw
+
+
+def _match_gps(checks: dict[str, VerificationCheck], match: Match, gps: GeoPoint | None) -> None:
+    """Add a verified `your_location` check when the phone is inside the alert area."""
     gps_km = next((r.split(":", 1)[1] for r in match.reasons if r.startswith("gps_inside:")), None)
     if gps_km and gps is not None:
         checks["your_location"] = VerificationCheck(
@@ -138,14 +160,24 @@ def apply_match(
             reason=f"Your phone is inside the official alert area ({gps_km} km from its centre).",
             evidence={"distance_km": float(gps_km)},
         )
-    if g.source:
-        senders = {normalize(m.sender) for m in match.chain.messages}
-        if any(fuzz.partial_ratio(normalize(g.source), s) >= 80 for s in senders):
-            checks["claimed_source"].status = Status.VERIFIED
-            checks["claimed_source"].sources = registry
-            checks["claimed_source"].reason = "The official alert came from this source."
-        else:
-            checks["claimed_source"].reason = f"The official alert came from {official.sender}."
+
+
+def _match_source(checks: dict[str, VerificationCheck], g: Grounded, match: Match) -> None:
+    """Verify the claimed source against the official alert chain's senders."""
+    if not g.source:
+        return
+    official = match.chain.messages[0]
+    senders = {normalize(m.sender) for m in match.chain.messages}
+    if any(fuzz.partial_ratio(normalize(g.source), s) >= 80 for s in senders):
+        checks["claimed_source"].status = Status.VERIFIED
+        checks["claimed_source"].sources = ["text", "registry"]
+        checks["claimed_source"].reason = "The official alert came from this source."
+    else:
+        checks["claimed_source"].reason = f"The official alert came from {official.sender}."
+
+
+def _match_direction(checks: dict[str, VerificationCheck], g: Grounded, match: Match) -> None:
+    """Flag a relaxing forward that contradicts a live official alert."""
     if g.relaxing and match.live:
         # The official alert is real and in force; the forward says it is over. Never verified.
         checks["direction"] = VerificationCheck(
@@ -155,12 +187,6 @@ def apply_match(
             sources=["text", "registry"],
             reason=CONTRADICTS_REASON,
             evidence={"quote": g.relaxing, "grounded": True, "direction": "RELAXING"},
-        )
-    if checks["claimed_instruction"].status is Status.UNCONFIRMED:
-        checks[
-            "claimed_instruction"
-        ].reason = (
-            "Instructions in forwards are not checked. Follow the official instruction below."
         )
 
 

@@ -18,50 +18,50 @@ async def verify_location(
     """The location check from the named place (if grounded) and GPS, plus warnings."""
     warnings: list[str] = []
     place = spoken.value if spoken.value and is_grounded(spoken.quote, text) else None
-    gps_ev = gps.model_dump() if gps else None
     if gps is not None and gps.accuracy_m is not None and gps.accuracy_m > WEAK_GPS_M:
         warnings.append("gps_weak")
+    status, reason, sources = _location_outcome(place, gps, "gps_weak" in warnings)
+    return _location_check(place, gps, status, reason, sources), warnings
 
-    def check(
-        status: Status, reason: str, sources: list[Source], **ev: object
-    ) -> VerificationCheck:
-        claim = place or (f"{gps.lat:.4f}, {gps.lng:.4f}" if gps else "")
-        evidence = {"place": place, "gps": gps_ev, "grounded": place is not None, **ev}
-        return VerificationCheck(
-            field="location",
-            claim=claim,
-            status=status,
-            sources=sources,
-            reason=reason,
-            evidence=evidence,
-        )
 
+def _location_outcome(
+    place: str | None, gps: GeoPoint | None, weak: bool
+) -> tuple[Status, str, list[Source]]:
+    """Status, reason and sources for the location check."""
     if place is None and gps is None:
-        return check(
-            Status.MISSING, "No location yet. Share your location or name a landmark.", []
-        ), warnings
-    weak = "gps_weak" in warnings
+        return Status.MISSING, "No location yet. Share your location or name a landmark.", []
     if place is None:
         assert gps is not None
         if weak:
-            return check(
+            return (
                 Status.UNCONFIRMED,
                 "Your phone's GPS fix is rough. Name a landmark if you can.",
                 ["gps"],
-            ), warnings
-        return check(Status.VERIFIED, "Location from your phone's GPS.", ["gps"]), warnings
+            )
+        return Status.VERIFIED, "Location from your phone's GPS.", ["gps"]
     if gps is None:
-        return (
-            check(Status.UNCONFIRMED, "Share your location to confirm this place.", ["text"]),
-            warnings,
-        )
+        return Status.UNCONFIRMED, "Share your location to confirm this place.", ["text"]
     # Both a named place and GPS: the place is still only the caller's words. Distance to
     # the fix is not checked (no map lookups), so it is never presented as verified.
     return (
-        check(
-            Status.UNCONFIRMED,
-            "Your phone's GPS is sent separately. The place you named was not checked on a map.",
-            ["text"],
-        ),
-        warnings,
+        Status.UNCONFIRMED,
+        "Your phone's GPS is sent separately. The place you named was not checked on a map.",
+        ["text"],
+    )
+
+
+def _location_check(
+    place: str | None, gps: GeoPoint | None, status: Status, reason: str, sources: list[Source]
+) -> VerificationCheck:
+    """Build the location check; the claim is the named place, else the coarse GPS fix."""
+    gps_ev = gps.model_dump() if gps else None
+    claim = place or (f"{gps.lat:.4f}, {gps.lng:.4f}" if gps else "")
+    evidence = {"place": place, "gps": gps_ev, "grounded": place is not None}
+    return VerificationCheck(
+        field="location",
+        claim=claim,
+        status=status,
+        sources=sources,
+        reason=reason,
+        evidence=evidence,
     )

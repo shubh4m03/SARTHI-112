@@ -15,7 +15,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from slowapi.errors import RateLimitExceeded
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.domain.seed import seed_registry
 from app.headlines.seed import seed_headlines
 from app.logs import configure_logging
@@ -85,6 +85,15 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.state.limiter = limiter
+    _add_middleware(app)
+    _add_error_handlers(app)
+    _add_routers(app)
+    _mount_static(app, settings)
+    return app
+
+
+def _add_middleware(app: FastAPI) -> None:
+    """Access log (route, status, latency only), gzip and security headers, in that order."""
 
     @app.middleware("http")
     async def access_log(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -108,6 +117,10 @@ def create_app() -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=800)
     app.add_middleware(SecurityHeadersMiddleware)
 
+
+def _add_error_handlers(app: FastAPI) -> None:
+    """Plain, safe error bodies: never echo the request back."""
+
     @app.exception_handler(RateLimitExceeded)
     async def rate_limited(_: Request, __: RateLimitExceeded) -> JSONResponse:
         return JSONResponse({"detail": "Too many requests. Call 112 directly."}, status_code=429)
@@ -121,6 +134,9 @@ def create_app() -> FastAPI:
         log.error("unhandled_error", error_type=type(exc).__name__)
         return JSONResponse({"detail": "Something went wrong. Call 112 directly."}, status_code=500)
 
+
+def _add_routers(app: FastAPI) -> None:
+    """Mount every API router under /api, then a gated catch-all 404 for unknown API paths."""
     for router in (
         health.router,
         app_config.router,
@@ -141,8 +157,10 @@ def create_app() -> FastAPI:
             check_console_token(request, request.headers.get("authorization", ""))
         return JSONResponse({"detail": "Not found."}, status_code=404)
 
+
+def _mount_static(app: FastAPI, settings: Settings) -> None:
+    """Serve the built SPA from the configured static directory."""
     _mount_spa(app, settings.static_dir)
-    return app
 
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")

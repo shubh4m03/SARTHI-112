@@ -24,25 +24,37 @@ def incident_type_check(
     if seen:
         ev["image_value"] = seen.value
     if not ok:
-        if seen:
-            ev["value"] = seen.value
-            return VerificationCheck(
-                field="incident_type",
-                claim=seen.value,
-                status=Status.UNCONFIRMED,
-                sources=["image"],
-                reason="Seen in the photo only.",
-                evidence=ev,
-            )
-        return VerificationCheck(
-            field="incident_type",
-            claim="",
-            status=Status.MISSING,
-            reason="What happened is not clear yet.",
-            evidence=ev,
-        )
+        return _incident_ungrounded(seen, ev)
     assert said is not None
     ev["value"] = said.value
+    return _incident_stated(ex, said, seen, ev)
+
+
+def _incident_ungrounded(seen: IncidentType | None, ev: dict[str, object]) -> VerificationCheck:
+    """Incident type not grounded in the words: photo-only reading, or missing."""
+    if seen:
+        ev["value"] = seen.value
+        return VerificationCheck(
+            field="incident_type",
+            claim=seen.value,
+            status=Status.UNCONFIRMED,
+            sources=["image"],
+            reason="Seen in the photo only.",
+            evidence=ev,
+        )
+    return VerificationCheck(
+        field="incident_type",
+        claim="",
+        status=Status.MISSING,
+        reason="What happened is not clear yet.",
+        evidence=ev,
+    )
+
+
+def _incident_stated(
+    ex: ExtractionResult, said: IncidentType, seen: IncidentType | None, ev: dict[str, object]
+) -> VerificationCheck:
+    """Incident type grounded in the words: compare with the photo's reading, if any."""
     if seen is said:
         return VerificationCheck(
             field="incident_type",
@@ -132,48 +144,64 @@ def condition_checks(
         code = c.code.value
         if code in out:
             continue
-        ok = is_grounded(c.quote, text)
-        boxes = [
-            i for i, d in enumerate(img.detections if img else []) if d.supports.upper() == code
-        ]
-        ev: dict[str, object] = {"value": code, "quote": c.quote, "grounded": ok, "boxes": boxes}
-        if not ok:
-            out[code] = VerificationCheck(
-                field=f"{prefix}{code}",
-                claim=c.description or code,
-                status=Status.UNCONFIRMED,
-                reason="Not found in your words, so it is ignored.",
-                evidence=ev,
-            )
-        elif code in visible:
-            out[code] = VerificationCheck(
-                field=f"{prefix}{code}",
-                claim=c.description or code,
-                status=Status.CORROBORATED,
-                sources=["text", "image"],
-                reason="Your words and the photo agree.",
-                evidence=ev,
-            )
-        else:
-            out[code] = VerificationCheck(
-                field=f"{prefix}{code}",
-                claim=c.description or code,
-                status=Status.UNCONFIRMED,
-                sources=["text"],
-                reason="Caller reports (one source).",
-                evidence=ev,
-            )
+        out[code] = _claimed_condition(prefix, c, visible, img, text)
     for code in visible:
         if code not in out:
-            boxes = [
-                i for i, d in enumerate(img.detections if img else []) if d.supports.upper() == code
-            ]
-            out[code] = VerificationCheck(
-                field=f"{prefix}{code}",
-                claim=code,
-                status=Status.UNCONFIRMED,
-                sources=["image"],
-                reason="Seen in the photo only. Not added to the script.",
-                evidence={"value": code, "grounded": False, "image_only": True, "boxes": boxes},
-            )
+            out[code] = _photo_only_condition(prefix, code, img)
     return list(out.values())
+
+
+def _boxes(img: ImageAnalysis | None, code: str) -> list[int]:
+    """Indexes of the photo detections that support `code`."""
+    return [i for i, d in enumerate(img.detections if img else []) if d.supports.upper() == code]
+
+
+def _claimed_condition(
+    prefix: str,
+    c: ConditionClaim,
+    visible: list[str],
+    img: ImageAnalysis | None,
+    text: str,
+) -> VerificationCheck:
+    """The check for one condition the caller claimed."""
+    code = c.code.value
+    ok = is_grounded(c.quote, text)
+    boxes = _boxes(img, code)
+    ev: dict[str, object] = {"value": code, "quote": c.quote, "grounded": ok, "boxes": boxes}
+    if not ok:
+        return VerificationCheck(
+            field=f"{prefix}{code}",
+            claim=c.description or code,
+            status=Status.UNCONFIRMED,
+            reason="Not found in your words, so it is ignored.",
+            evidence=ev,
+        )
+    if code in visible:
+        return VerificationCheck(
+            field=f"{prefix}{code}",
+            claim=c.description or code,
+            status=Status.CORROBORATED,
+            sources=["text", "image"],
+            reason="Your words and the photo agree.",
+            evidence=ev,
+        )
+    return VerificationCheck(
+        field=f"{prefix}{code}",
+        claim=c.description or code,
+        status=Status.UNCONFIRMED,
+        sources=["text"],
+        reason="Caller reports (one source).",
+        evidence=ev,
+    )
+
+
+def _photo_only_condition(prefix: str, code: str, img: ImageAnalysis | None) -> VerificationCheck:
+    """The check for a condition seen in the photo only (never added to the script)."""
+    return VerificationCheck(
+        field=f"{prefix}{code}",
+        claim=code,
+        status=Status.UNCONFIRMED,
+        sources=["image"],
+        reason="Seen in the photo only. Not added to the script.",
+        evidence={"value": code, "grounded": False, "image_only": True, "boxes": _boxes(img, code)},
+    )
