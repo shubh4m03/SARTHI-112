@@ -1,0 +1,43 @@
+/* Styles for the no-JavaScript static shell in index.html and offline.html.
+   Every rule is scoped to .static-shell, a wrapper inside #root that React replaces on mount, so the app is unaffected. */
+.static-shell {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  color: #14213d;
+  background: #f7f3ea;
+  line-height: 1.5;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+}
+.static-shell a { color: #14213d; }
+.static-shell a:focus-visible { outline: 3px solid #14213d; outline-offset: 2px; }
+.static-shell .shell-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #c9bfa8;
+}
+.static-shell .shell-brand { font-size: 1.25rem; font-weight: 700; text-decoration: none; min-height: 3rem; display: inline-flex; align-items: center; }
+.static-shell .shell-sos {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.5rem;
+  padding: 0 1.25rem;
+  border-radius: 0.75rem;
+  background: #b3261e;
+  color: #ffffff;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.static-shell .shell-sos-big { font-size: 1.5rem; }
+.static-shell h1 { font-size: 2rem; line-height: 1.2; margin: 1.5rem 0 0.5rem; }
+.static-shell h2 { font-size: 1.25rem; margin: 1.5rem 0 0.5rem; }
+.static-shell .shell-lead { font-size: 1.125rem; color: #33405c; }
+.static-shell .shell-links, .static-shell .shell-numbers { list-style: none; padding: 0; }
+.static-shell .shell-links a, .static-shell .shell-numbers a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
+.static-shell .shell-numbers a { min-width: 5.5rem; }
+.static-shell .shell-noscript { padding: 0.75rem; border: 2px solid #b3261e; border-radius: 0.5rem; font-weight: 600; }

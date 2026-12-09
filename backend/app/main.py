@@ -115,6 +115,8 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("text/javascript", ".js")  # Windows registries can map .js to text/plain
 # The service worker and its loaders must be re-checked on every load, or a stale worker
 # keeps serving an old app (and old safety rules) long after a deploy.
+# Routes served from their own prerendered HTML file instead of the SPA index.
+STATIC_PAGES = {"offline": "offline.html"}
 SERVICE_WORKER = re.compile(r"(sw|registerSW|workbox-[A-Za-z0-9_-]+)\.js")
 
 
@@ -135,6 +137,10 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
             else:
                 cache = "public, max-age=3600"
             return FileResponse(candidate, headers={"Cache-Control": cache})
+        # /offline has its own static page so it works with JavaScript disabled.
+        page = root / STATIC_PAGES.get(path.rstrip("/"), "index.html")
+        if page.is_file():
+            return FileResponse(page, headers={"Cache-Control": "no-cache"})
         if index.is_file():
             return FileResponse(index, headers={"Cache-Control": "no-cache"})
         raise HTTPException(status_code=404, detail="Not found.")

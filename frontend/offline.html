@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#14213d" />
+    <link rel="stylesheet" href="/shell.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SARTHI-112" />
+    <meta property="og:image" content="https://sarthi-112.onrender.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SARTHI-112: Information goes stale. Actions shouldn't." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="description" content="Offline emergency help: Call 112, emergency numbers in India and phone panic shortcuts. Works without internet or JavaScript." />
+    <meta property="og:title" content="SARTHI-112 · Offline emergency help" />
+    <meta property="og:description" content="Call 112, emergency numbers in India and phone panic shortcuts. Works without internet." />
+    <meta property="og:url" content="https://sarthi-112.onrender.com/offline" />
+    <title>Offline help · SARTHI-112</title>
+  </head>
+  <body>
+    <!-- Static page: works with JavaScript disabled and offline. With JavaScript, the app replaces it
+         with the full offline page (first aid, saved cards, emergency contacts). -->
+    <div id="root"><div class="static-shell">
+      <header class="shell-header">
+        <a class="shell-brand" href="/">SARTHI-112</a>
+        <a class="shell-sos" href="tel:112">Call 112</a>
+      </header>
+      <noscript><p class="shell-noscript">SARTHI-112 needs JavaScript for analysis. In an emergency call 112 now.</p></noscript>
+      <main>
+        <h1>Offline help</h1>
+        <p class="shell-lead">No internet? You can still call. Calls to 112 work without balance on most phones.</p>
+        <p><a class="shell-sos shell-sos-big" href="tel:112">Call 112</a></p>
+        <section aria-labelledby="numbers-heading">
+          <h2 id="numbers-heading">Emergency numbers in India</h2>
+          <p>Verify locally: numbers and coverage differ by state.</p>
+          <ul class="shell-numbers">
+            <li><a href="tel:112">112</a> National emergency number: police, fire and ambulance</li>
+            <li><a href="tel:100">100</a> Police</li>
+            <li><a href="tel:101">101</a> Fire</li>
+            <li><a href="tel:108">108</a> Ambulance (in most states)</li>
+            <li><a href="tel:1070">1070</a> State disaster control room</li>
+            <li><a href="tel:0111078">011-1078</a> NDMA control room (landline)</li>
+            <li><a href="tel:1098">1098</a> Child helpline</li>
+          </ul>
+        </section>
+        <section aria-labelledby="shortcut-heading">
+          <h2 id="shortcut-heading">Phone panic shortcuts</h2>
+          <ul>
+            <li>Smartphone: press the power button 3 times quickly. On many Android phones it is 5 times. Check the Emergency SOS setting on your phone.</li>
+            <li>Feature phone: long-press 5 or 9.</li>
+          </ul>
+        </section>
+        <p><a href="/">Back to SARTHI-112</a></p>
+      </main>
+    </div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

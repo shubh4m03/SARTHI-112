@@ -6,6 +6,7 @@ Run from the repo root with the backend venv (it has Pillow):
 Outputs (commit them):
     frontend/public/demo/lockdown-lifted-forward.jpg
     frontend/public/icons/icon-192.png, icon-512.png, icon-maskable-512.png
+    frontend/public/og.png (1200 x 630 Open Graph preview)
 
 The notice is a demo prop for Check mode. It names no real authority, carries no emblem or
 logo, and is covered in a repeated "SIMULATED" watermark so it cannot pass as a real notice.
@@ -175,6 +176,33 @@ def fake_notice() -> Image.Image:
     return out.convert("RGB")
 
 
+# ---------------------------------------------------------------- Open Graph preview
+
+OG_SIZE = (1200, 630)
+OG_MARGIN = 80
+
+
+def og_image() -> Image.Image:
+    """The 1200 x 630 link preview: icon, wordmark, headline and the Call 112 reminder."""
+    w, h = OG_SIZE
+    img = Image.new("RGB", OG_SIZE, PAPER)
+    d = ImageDraw.Draw(img)
+    icon = draw_icon(160, maskable=False)
+    img.paste(icon, (OG_MARGIN, OG_MARGIN), icon)
+    d.text((OG_MARGIN + 190, OG_MARGIN + 50), "SARTHI-112", font=font(64), fill=INK)
+    y = OG_MARGIN + 220
+    for line in _wrap(d, "Information goes stale. Actions shouldn't.", font(60), w - 2 * OG_MARGIN):
+        d.text((OG_MARGIN, y), line, font=font(60), fill=INK)
+        y += 74
+    sub = "Verified emergency actions that update, expire and revoke themselves."
+    for line in _wrap(d, sub, font(34), w - 2 * OG_MARGIN):
+        d.text((OG_MARGIN, y + 16), line, font=font(34), fill=INK)
+        y += 44
+    d.rectangle((0, h - 70, w, h), fill=SOS)
+    d.text((OG_MARGIN, h - 56), "In an emergency, call 112.", font=font(36), fill="#ffffff")
+    return img
+
+
 def main() -> None:
     icons = PUBLIC / "icons"
     demo = PUBLIC / "demo"
@@ -184,7 +212,8 @@ def main() -> None:
     draw_icon(512, maskable=False).save(icons / "icon-512.png", optimize=True)
     draw_icon(512, maskable=True).save(icons / "icon-maskable-512.png", optimize=True)
     fake_notice().save(demo / "lockdown-lifted-forward.jpg", quality=85, optimize=True)
-    for p in sorted([*icons.iterdir(), *demo.iterdir()]):
+    og_image().save(PUBLIC / "og.png", optimize=True)
+    for p in sorted([*icons.iterdir(), *demo.iterdir(), PUBLIC / "og.png"]):
         print(p.relative_to(ROOT).as_posix(), p.stat().st_size)
 
 

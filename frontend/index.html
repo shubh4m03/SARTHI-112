@@ -4,12 +4,64 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="SARTHI-112: check emergency messages against official alerts and prepare a verified handoff for 112." />
     <meta name="theme-color" content="#14213d" />
+    <link rel="stylesheet" href="/shell.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SARTHI-112" />
+    <meta property="og:image" content="https://sarthi-112.onrender.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SARTHI-112: Information goes stale. Actions shouldn't." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="description" content="SARTHI-112 turns emergency chaos into verified actions that update, expire and revoke themselves, even after they've been shared." />
+    <meta property="og:title" content="SARTHI-112 · Information goes stale. Actions shouldn't." />
+    <meta property="og:description" content="Check emergency forwards against official alerts and prepare a verified handoff for 112. Shared cards update, expire and revoke themselves." />
+    <meta property="og:url" content="https://sarthi-112.onrender.com/" />
     <title>SARTHI-112 · Verified emergency handoff</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Static shell: readable and usable without JavaScript. React's createRoot replaces it on load. -->
+    <div id="root"><div class="static-shell">
+      <header class="shell-header">
+        <a class="shell-brand" href="/">SARTHI-112</a>
+        <a class="shell-sos" href="tel:112">Call 112</a>
+      </header>
+      <noscript><p class="shell-noscript">SARTHI-112 needs JavaScript for analysis. In an emergency call 112 now.</p></noscript>
+      <main>
+        <h1>Information goes stale. Actions shouldn't.</h1>
+        <p class="shell-lead">SARTHI-112 turns emergency chaos into verified actions that update, expire and revoke themselves, even after they've been shared.</p>
+        <section aria-labelledby="decides-heading">
+          <h2 id="decides-heading">How SARTHI-112 decides</h2>
+          <ol>
+            <li>Gemini understands: it reads messy text, voice and photos into structured evidence.</li>
+            <li>Evidence verifies: quotes, GPS and official alert chains are checked without AI.</li>
+            <li>Rules decide: a fixed risk policy chooses the action.</li>
+            <li>Humans act: you and the 112 operator make the call.</li>
+          </ol>
+        </section>
+        <nav aria-label="Start">
+          <ul class="shell-links">
+            <li><a href="/demo">Watch an instruction get revoked</a></li>
+            <li><a href="/witness">Report an emergency</a></li>
+            <li><a href="/check">Check a forwarded message</a></li>
+            <li><a href="/offline">Offline help</a></li>
+          </ul>
+        </nav>
+        <section aria-labelledby="numbers-heading">
+          <h2 id="numbers-heading">Emergency numbers in India</h2>
+          <p>Verify locally: numbers and coverage differ by state.</p>
+          <ul class="shell-numbers">
+            <li><a href="tel:112">112</a> National emergency number: police, fire and ambulance</li>
+            <li><a href="tel:100">100</a> Police</li>
+            <li><a href="tel:101">101</a> Fire</li>
+            <li><a href="tel:108">108</a> Ambulance (in most states)</li>
+            <li><a href="tel:1070">1070</a> State disaster control room</li>
+            <li><a href="tel:0111078">011-1078</a> NDMA control room (landline)</li>
+            <li><a href="tel:1098">1098</a> Child helpline</li>
+          </ul>
+        </section>
+      </main>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

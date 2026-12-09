@@ -75,6 +75,23 @@ if [[ "${hsts}" == *"max-age="* ]]; then pass "HSTS: ${hsts}"; else fail "HSTS h
 nosniff="$(header "${TMP}/root.head" x-content-type-options)"
 if [[ "${nosniff}" == "nosniff" ]]; then pass "X-Content-Type-Options: nosniff"; else fail "X-Content-Type-Options: nosniff missing on /"; fi
 
+# 2b. Content without JavaScript: the raw HTML of / and /offline must be usable on its own.
+if grep -q "Information goes stale" "${TMP}/root.body" && grep -q 'href="tel:112"' "${TMP}/root.body"; then
+  pass "Raw HTML of / has the headline and a tel:112 link"
+else
+  fail "Raw HTML of / lacks the headline or the tel:112 link (blank without JavaScript)"
+fi
+read -r code _ _ <<<"$(fetch offline GET /offline)"
+if [[ "${code}" == "200" ]] && grep -q "Offline help" "${TMP}/offline.body"   && grep -q 'href="tel:112"' "${TMP}/offline.body" && grep -q 'href="tel:108"' "${TMP}/offline.body"; then
+  pass "GET /offline -> 200 static page with Call 112 and the numbers list"
+else
+  fail "GET /offline -> ${code} without the static offline content"
+fi
+for path in /robots.txt /sitemap.xml /og.png; do
+  read -r code _ _ <<<"$(fetch seo GET "${path}")"
+  if [[ "${code}" == "200" ]]; then pass "GET ${path} -> 200"; else fail "GET ${path} -> ${code}"; fi
+done
+
 # 3. PWA files.
 for path in /manifest.webmanifest /sw.js; do
   read -r code _ _ <<<"$(fetch pwa GET "${path}")"

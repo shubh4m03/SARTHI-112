@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sarthi-112.onrender.com/sitemap.xml
