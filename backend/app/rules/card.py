@@ -100,10 +100,12 @@ def operator_script(checks: list[VerificationCheck], location: GeoPoint | None) 
         tlabel = INCIDENT[resolved_type(checks).value if type_ok else "UNKNOWN"][lang]
         place = loc.evidence.get("place") if loc and loc.status is not Status.CONFLICT else None
         single = bool(t and type_ok and t.status not in PLAIN)
-        if place:
+        if place and loc is not None and loc.status in PLAIN:
             parts.append(_sentence("emergency_at", lang, single, type=tlabel, place=place))
         else:
             parts.append(_sentence("emergency", lang, single, type=tlabel))
+            if place:  # a named place nobody checked: always the caller's words
+                parts.append(_sentence("near", lang, True, place=place))
         if people and scriptable(people):
             parts.append(
                 _sentence(
@@ -148,22 +150,27 @@ def _q(template: str, field: str, qid: str | None = None, **kw: object) -> Clari
 def clarifying_question(
     checks: list[VerificationCheck], asked: set[str]
 ) -> ClarifyingQuestion | None:
-    """At most one question: location > incident type > people count > conditions."""
+    """At most one question: location > incident type > people count > conditions.
+
+    An unchecked place is asked about even when GPS is shared (the fix may be far from the
+    place named), but then after the incident type: the operator already has coordinates.
+    """
     f = by_field(checks)
     candidates: list[ClarifyingQuestion] = []
     loc = f.get("location")
+    loc_after_type: ClarifyingQuestion | None = None
     if loc and loc.evidence.get("place"):
         if loc.status is Status.CONFLICT:
             km = round(float(str(loc.evidence.get("distance_m", 0))) / 1000, 1)
             candidates.append(
                 _q("location_conflict", "location", place=loc.evidence["place"], km=km)
             )
-        elif (
-            loc.status is Status.UNCONFIRMED
-            and loc.evidence.get("grounded")
-            and not loc.evidence.get("gps")  # with GPS the operator already has a location
-        ):
-            candidates.append(_q("location_unconfirmed", "location", place=loc.evidence["place"]))
+        elif loc.status is Status.UNCONFIRMED and loc.evidence.get("grounded"):
+            q = _q("location_unconfirmed", "location", place=loc.evidence["place"])
+            if loc.evidence.get("gps"):
+                loc_after_type = q
+            else:
+                candidates.append(q)
     t = f.get("incident_type")
     if t and t.evidence.get("value"):
         said = {lang: INCIDENT[str(t.evidence["value"])][lang] for lang in LANGS}
@@ -172,6 +179,8 @@ def clarifying_question(
             candidates.append(_q("type_conflict", "incident_type", said=said, seen=seen))
         elif t.status is Status.UNCONFIRMED and t.evidence.get("grounded"):
             candidates.append(_q("type_unconfirmed", "incident_type", said=said))
+    if loc_after_type is not None:
+        candidates.append(loc_after_type)
     p = f.get("people_involved")
     if p and p.status is Status.UNCONFIRMED and p.evidence.get("grounded"):
         n, m = p.evidence.get("value"), p.evidence.get("image_min")

@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter, Depends, Request
 
+from app.gemini import guard
 from app.gemini.client import LLM, get_llm
 from app.gemini.samples import get_sample
 from app.repo import Repo, get_repo
 from app.schemas import CheckRequest, CheckResponse, GeoPoint
-from app.security import limiter, validate_text
+from app.security import client_ip, limiter, validate_text
 from app.services.check import run_check
 
 router = APIRouter()
@@ -20,6 +21,7 @@ async def check(
     llm: LLM = Depends(get_llm),
     repo: Repo = Depends(get_repo),
 ) -> CheckResponse:
+    guard.bind_client(client_ip(request))  # per-client Gemini allowance (hashed)
     # With a sample_id the server's canonical sample text is used and `text` is ignored.
     sample = get_sample(body.sample_id, "check") if body.sample_id else None
     text = sample.text if sample else validate_text(body.text)

@@ -225,10 +225,36 @@ function ContactsManager({ contacts, setContacts }: { contacts: Contact[]; setCo
   const [status, setStatus] = useState('')
   const nameRef = useRef<HTMLInputElement>(null)
   const phoneRef = useRef<HTMLInputElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  const clearRef = useRef<HTMLButtonElement>(null)
+  const removeRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // Where focus goes after the focused control leaves the DOM (keyboard and TalkBack users).
+  const [focusTo, setFocusTo] = useState<{ kind: 'remove'; index: number } | { kind: 'heading' | 'confirm' | 'clear' | 'name' } | null>(
+    null,
+  )
+
+  useEffect(() => {
+    if (!focusTo) return
+    if (focusTo.kind === 'remove') (removeRefs.current[focusTo.index] ?? headingRef.current)?.focus()
+    else if (focusTo.kind === 'confirm') confirmRef.current?.focus()
+    else if (focusTo.kind === 'clear') clearRef.current?.focus()
+    else if (focusTo.kind === 'name') (nameRef.current ?? headingRef.current)?.focus()
+    else headingRef.current?.focus()
+    setFocusTo(null)
+  }, [focusTo])
 
   function update(next: Contact[]) {
     saveContacts(next)
     setContacts(next)
+  }
+
+  function remove(i: number) {
+    const gone = contacts[i]
+    const next = contacts.filter((_, j) => j !== i)
+    update(next)
+    setStatus(`${o('removed')} ${gone.name}`)
+    setFocusTo(next.length ? { kind: 'remove', index: Math.min(i, next.length - 1) } : { kind: 'heading' })
   }
 
   function add(e: FormEvent) {
@@ -238,10 +264,13 @@ function ContactsManager({ contacts, setContacts }: { contacts: Contact[]; setCo
     setErrors({ name: !n, phone: !p })
     if (!n) return nameRef.current?.focus()
     if (!p) return phoneRef.current?.focus()
-    update([...contacts, { name: n, phone: p }])
+    const next = [...contacts, { name: n, phone: p }]
+    update(next)
     setName('')
     setPhone('')
-    setStatus('')
+    setStatus(`${o('added')} ${n}`)
+    // The form (and its focused submit button) is replaced once the list is full.
+    setFocusTo(next.length >= MAX_CONTACTS ? { kind: 'heading' } : { kind: 'name' })
   }
 
   function clearAll() {
@@ -249,11 +278,12 @@ function ContactsManager({ contacts, setContacts }: { contacts: Contact[]; setCo
     setContacts([])
     setConfirming(false)
     setStatus(o('cleared'))
+    setFocusTo({ kind: 'heading' })
   }
 
   return (
     <section aria-labelledby="contacts" className="grid gap-4">
-      <h2 id="contacts" tabIndex={-1} className={h2}>
+      <h2 id="contacts" ref={headingRef} tabIndex={-1} className={h2}>
         {o('contactsHeading')}
       </h2>
       <p className="text-base font-semibold">{o('contactsPrivacy')}</p>
@@ -272,7 +302,10 @@ function ContactsManager({ contacts, setContacts }: { contacts: Contact[]; setCo
               <Button
                 variant="ghost"
                 aria-label={`${o('remove')} ${c.name}`}
-                onClick={() => update(contacts.filter((_, j) => j !== i))}
+                ref={(el) => {
+                  removeRefs.current[i] = el
+                }}
+                onClick={() => remove(i)}
               >
                 <Trash2 aria-hidden="true" className="size-5" />
                 {o('remove')}
@@ -346,16 +379,30 @@ function ContactsManager({ contacts, setContacts }: { contacts: Contact[]; setCo
           <div className="grid gap-2 rounded-xl border-2 border-sos p-4">
             <p className="font-semibold">{o('confirmClear')}</p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="danger" onClick={clearAll}>
+              <Button variant="danger" ref={confirmRef} onClick={clearAll}>
                 {o('confirmYes')}
               </Button>
-              <Button variant="outline" onClick={() => setConfirming(false)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setConfirming(false)
+                  setFocusTo({ kind: 'clear' })
+                }}
+              >
                 {o('cancel')}
               </Button>
             </div>
           </div>
         ) : (
-          <Button variant="outline" className="justify-self-start" onClick={() => setConfirming(true)}>
+          <Button
+            variant="outline"
+            ref={clearRef}
+            className="justify-self-start"
+            onClick={() => {
+              setConfirming(true)
+              setFocusTo({ kind: 'confirm' })
+            }}
+          >
             {o('clearAll')}
           </Button>
         ))}

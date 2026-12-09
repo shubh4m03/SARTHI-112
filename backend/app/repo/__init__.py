@@ -5,11 +5,12 @@ daily Gemini call count. Reads of cards treat an expired card as not found.
 """
 
 from app.config import Settings
-from app.repo.base import ChainNotFound, Repo, now_utc
+from app.repo.base import ChainConflict, ChainNotFound, Repo, now_utc
 from app.repo.memory_repo import MemoryRepo
 from app.repo.sqlite_repo import SqliteRepo
 
 __all__ = [
+    "ChainConflict",
     "ChainNotFound",
     "MemoryRepo",
     "Repo",

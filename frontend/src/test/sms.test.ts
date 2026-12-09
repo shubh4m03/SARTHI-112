@@ -109,3 +109,17 @@ describe('detectPlatform', () => {
     expect(detectPlatform('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('other')
   })
 })
+
+describe('unverified SMS (offline or AI busy)', () => {
+  it('says NOT VERIFIED, drops the guessed type and quotes the user', () => {
+    const body = buildSmsBody({
+      type: 'Fire',
+      unverified: true,
+      condition: 'bike wala gir gaya, aag lag gayi',
+      time: new Date(2026, 0, 1, 7, 5),
+    })
+    expect(body).toBe('[SARTHI-112] NOT VERIFIED. My own words: "bike wala gir gaya, aag lag gayi". Time: 07:05. Sent from my phone.')
+    expect(body).not.toContain('Fire')
+  })
+})
+

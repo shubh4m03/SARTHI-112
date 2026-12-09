@@ -12,7 +12,7 @@ const built = (name: string) => dist[`../../dist/${name}`]
 
 interface CardCachePlugin {
   cacheWillUpdate(p: { request: Request; response: Response }): Promise<Response | null>
-  cachedResponseWillBeUsed(p: { cachedResponse?: Response | null }): Promise<Response | null>
+  cachedResponseWillBeUsed(p: { cachedResponse?: Response | null; request: Request }): Promise<Response | null>
 }
 
 /** Runs the exact plugin code that generateSW serialises into sw.js. */
@@ -57,10 +57,21 @@ describe('service worker card cache plugin', () => {
   it('marks responses served from cache with x-from-cache: 1', async () => {
     const p = cardCachePlugin()
     const cached = new Response('{"id":"x"}', { status: 200, headers: { 'x-fetched-at': '123' } })
-    const out = await p.cachedResponseWillBeUsed({ cachedResponse: cached })
+    const out = await p.cachedResponseWillBeUsed({ cachedResponse: cached, request: req })
     expect(out?.headers.get('x-from-cache')).toBe('1')
     expect(out?.headers.get('x-fetched-at')).toBe('123')
-    expect(await p.cachedResponseWillBeUsed({ cachedResponse: null })).toBeNull()
+    expect(await p.cachedResponseWillBeUsed({ cachedResponse: null, request: req })).toBeNull()
+  })
+
+  it('never serves a cached card past its expire_at, and drops it', async () => {
+    const del = vi.fn().mockResolvedValue(true)
+    vi.stubGlobal('caches', { open: vi.fn().mockResolvedValue({ delete: del }) })
+    const p = cardCachePlugin()
+    const old = new Response(JSON.stringify({ id: 'x', expire_at: '2000-01-01T00:00:00Z' }), { status: 200 })
+    expect(await p.cachedResponseWillBeUsed({ cachedResponse: old, request: req })).toBeNull()
+    expect(del).toHaveBeenCalledWith('https://sarthi.test/api/cards/x')
+    const live = new Response(JSON.stringify({ id: 'x', expire_at: '2099-01-01T00:00:00Z' }), { status: 200 })
+    expect((await p.cachedResponseWillBeUsed({ cachedResponse: live, request: req }))?.headers.get('x-from-cache')).toBe('1')
   })
 })
 
@@ -98,5 +109,16 @@ describe('PWA shell config', () => {
     expect(sw).toContain('createHandlerBoundToURL("/index.html")')
     expect(sw).toContain('x-from-cache')
     expect(sw).toContain('networkTimeoutSeconds:4')
+  })
+
+  it('a new service worker takes over at once (skipWaiting + clientsClaim)', () => {
+    expect(viteConfig).toContain('skipWaiting: true')
+    expect(viteConfig).toContain('clientsClaim: true')
+  })
+
+  it.skipIf(!built('sw.js'))('built sw.js calls skipWaiting() and clientsClaim()', () => {
+    const sw = built('sw.js')
+    expect(sw).toContain('skipWaiting()')
+    expect(sw).toMatch(/clientsClaim\(\)/)
   })
 })

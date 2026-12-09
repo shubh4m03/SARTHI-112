@@ -7,6 +7,7 @@ import {
   isUnreachable,
   listDrafts,
   MAX_IMAGE_BYTES,
+  MAX_SEND_ATTEMPTS,
   memoryStore,
   setQueueStore,
   type Draft,
@@ -73,6 +74,62 @@ describe('report queue', () => {
     const send = vi.fn().mockRejectedValueOnce(new ApiError('invalid')).mockResolvedValueOnce('ok')
     expect(await flushQueue(send)).toHaveLength(1)
     expect((await listDrafts()).map((d) => d.id)).toEqual([a.id])
+  })
+
+  it('runs one flush at a time: concurrent callers never send a draft twice', async () => {
+    await addDraft(input, new Date('2026-12-09T10:00:00Z'))
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const send = vi.fn(async () => {
+      await gate
+      return 'ok'
+    })
+    const first = flushQueue(send)
+    const second = flushQueue(send)
+    release()
+    const [a, b] = await Promise.all([first, second])
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(a.length + b.length).toBe(1)
+  })
+
+  it('keeps the result for the next caller when the first caller has gone', async () => {
+    await addDraft(input, new Date('2026-12-09T10:00:00Z'))
+    let alive = true
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const first = flushQueue(
+      async () => {
+        await gate
+        return 'analysed'
+      },
+      { active: () => alive },
+    )
+    alive = false // unmounted mid-flush
+    release()
+    expect(await first).toEqual([])
+    const send = vi.fn()
+    const later = await flushQueue(send)
+    expect(send).not.toHaveBeenCalled()
+    expect(later.map((x) => x.result)).toEqual(['analysed'])
+  })
+
+  it('keeps a draft and stops when the reply analysed nothing (AI busy)', async () => {
+    await addDraft(input, new Date('2026-12-09T10:00:00Z'))
+    await addDraft(input, new Date('2026-12-09T10:01:00Z'))
+    const send = vi.fn().mockResolvedValue({ busy: true })
+    expect(await flushQueue(send, { keep: (r: { busy: boolean }) => r.busy })).toEqual([])
+    expect(send).toHaveBeenCalledTimes(1)
+    const left = await listDrafts()
+    expect(left).toHaveLength(2)
+    expect(left[0].attempts ?? 0).toBe(0)
+  })
+
+  it('stops sending a draft automatically after MAX_SEND_ATTEMPTS tries', async () => {
+    await addDraft(input, new Date('2026-12-09T10:00:00Z'))
+    const send = vi.fn().mockRejectedValue(new ApiError('network'))
+    for (let i = 0; i < MAX_SEND_ATTEMPTS + 2; i++) await flushQueue(send)
+    expect(send).toHaveBeenCalledTimes(MAX_SEND_ATTEMPTS)
+    expect(await listDrafts()).toHaveLength(1)
   })
 
   it('treats network, timeout and 5xx as unreachable, 4xx as not', () => {

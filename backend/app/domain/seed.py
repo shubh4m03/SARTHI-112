@@ -36,19 +36,37 @@ def _is_expired_demo(chain: AlertChain, now: datetime) -> bool:
     return chain.demo_sample and status is not None and status.state is ChainState.EXPIRED
 
 
+def _seed_only(current: AlertChain, seed: AlertChain) -> bool:
+    """True when every message is a seed message (no console UPDATE or CANCEL)."""
+    seeded = {m.identifier for m in seed.messages}
+    return all(m.identifier in seeded for m in current.messages)
+
+
+async def _may_reseed(repo: Repo, current: AlertChain, seed: AlertChain, now: datetime) -> bool:
+    """An EXPIRED demo chain is refreshed only when nothing depends on its history: no
+    console-issued message would be lost, and no unexpired card derives its status from it
+    (that card would flip from EXPIRED back to ACTIVE with no authority message)."""
+    return (
+        _is_expired_demo(current, now)
+        and _seed_only(current, seed)
+        and not await repo.chain_in_use(current.chain_id, now)
+    )
+
+
 async def seed_registry(repo: Repo, now: datetime, *, force: bool = False) -> int:
     """Write the demo chains, with relative times anchored at `now`. Returns chains written.
 
     Idempotent without `force` (safe on every start with a persistent database): a missing
-    demo chain is inserted, a demo chain that has EXPIRED is replaced by a fresh seed, and
-    every other existing chain (e.g. one the console updated or cancelled) is left alone.
+    demo chain is inserted, a demo chain that has EXPIRED is replaced by a fresh seed only when
+    it has no console messages and no unexpired card uses it, and every other existing chain
+    (e.g. one the console updated or cancelled) is left alone.
     With `force` (console reset) every demo chain is overwritten.
     """
     existing = {c.chain_id: c for c in await repo.list_chains()}
     written = 0
     for chain in load_seed(now):
         current = existing.get(chain.chain_id)
-        if force or current is None or _is_expired_demo(current, now):
+        if force or current is None or await _may_reseed(repo, current, chain, now):
             await repo.put_chain(chain)
             written += 1
     return written

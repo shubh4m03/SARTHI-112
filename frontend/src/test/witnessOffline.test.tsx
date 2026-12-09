@@ -110,7 +110,9 @@ describe('Witness offline fallback', () => {
     await report()
     const sms = await screen.findByRole('link', { name: /SMS 112/ })
     const body = decodeURIComponent(sms.getAttribute('href')!.split('body=')[1])
-    expect(body).toContain('[SARTHI-112] Fire.')
+    // Nothing was checked: the SMS says so and never presents the keyword guess as a fact.
+    expect(body).toContain('[SARTHI-112] NOT VERIFIED.')
+    expect(body).not.toContain('Fire')
     expect(body).toContain(FIRE_TEXT)
     expect(body).not.toContain('GPS')
     expect(screen.getByRole('link', { name: /add/i })).toHaveAttribute('href', '/offline#contacts')
@@ -133,6 +135,10 @@ describe('Witness report queue', () => {
 
     online = true
     window.dispatchEvent(new Event('online'))
+    // The result never replaces the form on its own: a polite notice offers it.
+    expect(await screen.findByTestId('queue-note')).toHaveTextContent('A saved report was analysed')
+    expect(screen.getByRole('heading', { name: 'Report an emergency' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'View result' }))
     await screen.findByRole('heading', { name: 'Your incident card' })
     expect(screen.getByTestId('draft-times')).toHaveTextContent(/Captured at \d\d:\d\d · Analyzed at \d\d:\d\d/)
     expect((fetchMock.mock.calls[0][1].body as FormData).get('text')).toBe(FIRE_TEXT)
@@ -146,9 +152,51 @@ describe('Witness report queue', () => {
     await addDraft({ text: 'flood in gali', gps: null, lang: 'en' }, new Date('2026-12-09T09:30:00Z'))
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(analyzeResponse()))
     vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
     renderPage(<Witness />, '/witness', '/witness')
+    await user.click(await screen.findByRole('button', { name: 'View result' }))
     await screen.findByRole('heading', { name: 'Your incident card' })
     expect((fetchMock.mock.calls[0][1].body as FormData).get('captured_at')).toBe('2026-12-09T09:30:00.000Z')
+  })
+
+  it('a typed report is never replaced when a queued draft finishes', async () => {
+    await addDraft({ text: 'flood in gali', gps: null, lang: 'en' }, new Date('2026-12-09T09:30:00Z'))
+    let release!: (r: Response) => void
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>((r) => (release = r))))
+    const user = userEvent.setup()
+    renderPage(<Witness />, '/witness', '/witness')
+    const box = screen.getByLabelText('Check what we heard')
+    await user.type(box, 'new report')
+    release(jsonResponse(analyzeResponse()))
+    expect(await screen.findByRole('button', { name: 'View result' })).toBeInTheDocument()
+    expect(box).toHaveFocus()
+    expect(box).toHaveValue('new report')
+  })
+
+  it('an AI-busy reply keeps the queued draft for later', async () => {
+    await addDraft({ text: 'flood in gali', gps: null, lang: 'en' })
+    const busy = analyzeResponse()
+    busy.card.ai = { source: 'unavailable', model: null, prompt_version: 'v', busy: true }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(busy)))
+    renderPage(<Witness />, '/witness', '/witness')
+    expect(await screen.findByTestId('queue-note')).toHaveTextContent('AI check busy')
+    expect(await listDrafts()).toHaveLength(1)
+    expect(screen.getByTestId('draft-list')).toBeInTheDocument()
+  })
+
+  it('deleting a draft moves focus to the next Delete button, then the report box, and announces it', async () => {
+    await addDraft({ text: 'first', gps: null, lang: 'en' }, new Date('2026-12-09T09:30:00Z'))
+    await addDraft({ text: 'second', gps: null, lang: 'en' }, new Date('2026-12-09T09:31:00Z'))
+    online = false // nothing is sent
+    const user = userEvent.setup()
+    renderPage(<Witness />, '/witness', '/witness')
+    const list = await screen.findByTestId('draft-list')
+    const [first, second] = within(list).getAllByRole('button', { name: 'Delete draft' })
+    await user.click(first)
+    await waitFor(() => expect(second).toHaveFocus())
+    expect(screen.getByTestId('queue-note')).toHaveTextContent('Draft deleted.')
+    await user.click(second)
+    await waitFor(() => expect(screen.getByLabelText('Check what we heard')).toHaveFocus())
   })
 
   it('keeps the draft when sending fails, and deletes it on request', async () => {

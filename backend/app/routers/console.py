@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.domain.cards import official_view
 from app.domain.registry import derive_status
 from app.domain.seed import seed_registry
-from app.repo import Repo, get_repo, now_utc
+from app.repo import ChainConflict, Repo, get_repo, now_utc
 from app.schemas import (
     AlertChain,
+    CapMessage,
     ChainState,
     ConsoleCancel,
     ConsoleUpdate,
@@ -26,6 +27,16 @@ async def _load(repo: Repo, chain_id: str) -> AlertChain:
     if chain is None:
         raise HTTPException(status_code=404, detail="Not found.")
     return chain
+
+
+async def _append(repo: Repo, chain: AlertChain, msg: CapMessage) -> AlertChain:
+    """Append `msg`, built from `chain`, only if no other action changed the chain meanwhile."""
+    try:
+        return await repo.append_message(chain.chain_id, msg, expected_count=len(chain.messages))
+    except ChainConflict as exc:
+        raise HTTPException(
+            status_code=409, detail="The alert changed meanwhile. Reload and try again."
+        ) from exc
 
 
 def _view(chain: AlertChain) -> OfficialView:
@@ -71,7 +82,7 @@ async def update_chain(
             **body.model_dump(exclude_none=True, exclude={"extend_hours"}),
         }
     )
-    return _view(await repo.append_message(chain_id, msg))
+    return _view(await _append(repo, chain, msg))
 
 
 @router.post("/chains/{chain_id}/cancel")
@@ -95,7 +106,7 @@ async def cancel_chain(
             "effective": now,
         }
     )
-    return _view(await repo.append_message(chain_id, msg))
+    return _view(await _append(repo, chain, msg))
 
 
 @router.post("/reset")

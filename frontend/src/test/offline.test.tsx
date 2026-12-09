@@ -129,9 +129,34 @@ describe('Contacts manager', () => {
     expect(loadContacts()).toEqual([{ name: 'Asha Verma', phone: '+919876543210' }])
     expect(phone).not.toHaveAttribute('aria-invalid')
     expect(screen.getByText('Saved only on this phone. Never sent to SARTHI-112.')).toBeInTheDocument()
+    expect(screen.getByText('Added Asha Verma')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveFocus()
 
     await user.click(screen.getByRole('button', { name: 'Remove Asha Verma' }))
     expect(loadContacts()).toEqual([])
+    // The focused button left the DOM: focus goes to the heading, and the removal is announced.
+    expect(screen.getByRole('heading', { name: 'Emergency contacts' })).toHaveFocus()
+    expect(screen.getByText('Removed Asha Verma')).toBeInTheDocument()
+  })
+
+  it('removing a contact moves focus to the next Remove button', async () => {
+    saveContacts(CONTACTS)
+    const user = userEvent.setup()
+    renderOffline()
+    const [first] = screen.getAllByRole('button', { name: /^Remove / })
+    await user.click(first)
+    expect(screen.getAllByRole('button', { name: /^Remove / })[0]).toHaveFocus()
+  })
+
+  it('adding the 5th contact moves focus to the heading', async () => {
+    saveContacts(Array.from({ length: 4 }, (_, i) => ({ name: `P${i}`, phone: `98765432${10 + i}` })))
+    const user = userEvent.setup()
+    renderOffline()
+    await user.type(screen.getByLabelText('Name'), 'Fifth')
+    await user.type(screen.getByLabelText('Phone number'), '9876543299')
+    await user.click(screen.getByRole('button', { name: 'Add contact' }))
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Emergency contacts' })).toHaveFocus()
   })
 
   it('requires a name', async () => {
@@ -156,12 +181,15 @@ describe('Contacts manager', () => {
     const user = userEvent.setup()
     renderOffline()
     await user.click(screen.getByRole('button', { name: 'Clear all contacts' }))
+    expect(screen.getByRole('button', { name: 'Yes, delete all' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(loadContacts()).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Clear all contacts' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Clear all contacts' }))
     await user.click(screen.getByRole('button', { name: 'Yes, delete all' }))
     expect(loadContacts()).toEqual([])
     expect(screen.getByText('All contacts deleted.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Emergency contacts' })).toHaveFocus()
     expect(confirmSpy).not.toHaveBeenCalled()
   })
 })

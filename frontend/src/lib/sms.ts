@@ -8,6 +8,11 @@ export interface SmsSummary {
   condition?: string | null
   gps?: { lat: number; lng: number; accuracy?: number | null } | null
   time: Date
+  /**
+   * Nothing was checked (offline or AI busy): the type is only a keyword guess on the phone.
+   * The SMS then says "Not verified", drops the guessed type and quotes the user's own words.
+   */
+  unverified?: boolean
 }
 
 export const SMS_MAX = 300
@@ -40,8 +45,9 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const stop = (s: string) => (s.endsWith(ELLIPSIS) ? s : `${s}.`)
 
 function compose(type: string, place: string, condition: string, s: SmsSummary): string {
-  const parts = [stop(`[SARTHI-112] ${type}${place ? ` near ${place}` : ''}`)]
-  if (condition) parts.push(stop(condition))
+  const parts = s.unverified
+    ? ['[SARTHI-112] NOT VERIFIED.', ...(condition ? [`My own words: "${condition}".`] : [])]
+    : [stop(`[SARTHI-112] ${type}${place ? ` near ${place}` : ''}`), ...(condition ? [stop(condition)] : [])]
   if (s.gps) {
     const acc = s.gps.accuracy != null ? ` (±${Math.round(s.gps.accuracy)} m)` : ''
     parts.push(`GPS: ${s.gps.lat.toFixed(5)},${s.gps.lng.toFixed(5)}${acc}.`)
@@ -51,7 +57,11 @@ function compose(type: string, place: string, condition: string, s: SmsSummary):
   return parts.join(' ')
 }
 
-/** "[SARTHI-112] <type> near <place>. <condition>. GPS: lat,lng (±acc m). Time: HH:MM. Sent from my phone." (<= 300 code points) */
+/**
+ * "[SARTHI-112] <type> near <place>. <condition>. GPS: lat,lng (±acc m). Time: HH:MM. Sent from my phone."
+ * Unverified: "[SARTHI-112] NOT VERIFIED. My own words: "<condition>". GPS: … Time: … Sent from my phone."
+ * (<= 300 code points)
+ */
 export function buildSmsBody(s: SmsSummary): string {
   const type = oneLine(s.type) || 'Emergency'
   let place = oneLine(s.place)

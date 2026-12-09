@@ -13,6 +13,8 @@ export interface Draft {
   image?: Blob
   exifTime?: string | null
   lang: Lang
+  /** Automatic send tries so far (see MAX_SEND_ATTEMPTS). */
+  attempts?: number
 }
 
 export interface KV {
@@ -76,6 +78,7 @@ const kv = () => (store ??= typeof indexedDB === 'undefined' ? memoryStore() : i
 /** Swap the store (tests). */
 export function setQueueStore(s: KV): void {
   store = s
+  resetQueueState()
 }
 
 const coarse = (n: number) => Math.round(n * 1000) / 1000
@@ -123,22 +126,71 @@ export interface Sent<R> {
   analyzedAt: Date
 }
 
-/**
- * Sends drafts oldest first. A sent draft is removed. On a network or server error the draft is
- * kept and flushing stops (still offline); a rejected draft (4xx) is kept for the user to delete.
- */
-export async function flushQueue<R>(send: (d: Draft) => Promise<R>): Promise<Sent<R>[]> {
-  const done: Sent<R>[] = []
+/** A draft is sent automatically at most this many times (each try may spend AI quota). */
+export const MAX_SEND_ATTEMPTS = 3
+
+export interface FlushOptions<R> {
+  /** A reply that analysed nothing (AI busy): keep the draft and stop, as if offline. */
+  keep?: (result: R) => boolean
+  /** False once the caller has gone (unmounted): its results then wait for the next caller. */
+  active?: () => boolean
+}
+
+// One flush per page: every caller (each Witness mount, each 'online' event) shares it.
+let inflight: Promise<void> | null = null
+// Results not yet shown. A later mount reads them, so an unmount mid-flush loses nothing.
+let unclaimed: Sent<unknown>[] = []
+
+async function runFlush<R>(send: (d: Draft) => Promise<R>, opts: FlushOptions<R>): Promise<void> {
   for (const draft of await listDrafts()) {
+    const attempts = draft.attempts ?? 0
+    if (attempts >= MAX_SEND_ATTEMPTS) continue // left for the user to delete or keep
+    // Counted before sending: a timed-out request may still have been analysed on the server.
+    await kv().set(draft.id, { ...draft, attempts: attempts + 1 })
     try {
       const result = await send(draft)
+      if (opts.keep?.(result)) {
+        // Nothing analysed: not a spent try (unless the user deleted the draft meanwhile).
+        if (await kv().get(draft.id)) await kv().set(draft.id, { ...draft, attempts })
+        break
+      }
       await deleteDraft(draft.id)
-      done.push({ draft, result, analyzedAt: new Date() })
+      unclaimed.push({ draft, result, analyzedAt: new Date() })
     } catch (e) {
       if (isUnreachable(e)) break
     }
   }
-  return done
+}
+
+/**
+ * Sends drafts oldest first. A sent draft is removed. On a network or server error, or an AI-busy
+ * reply, the draft is kept and flushing stops; a rejected draft (4xx) is kept for the user to
+ * delete. Only one flush runs per page (other tabs wait on a Web Lock where supported).
+ * Returns every analysed result not yet claimed, and claims them.
+ */
+export async function flushQueue<R>(send: (d: Draft) => Promise<R>, opts: FlushOptions<R> = {}): Promise<Sent<R>[]> {
+  if (!inflight) {
+    const run = () => runFlush(send, opts)
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+    inflight = (locks ? locks.request('sarthi-queue', run) : run()).finally(() => {
+      inflight = null
+    })
+  }
+  await inflight
+  return opts.active?.() === false ? [] : claimSent<R>()
+}
+
+/** Analysed results waiting to be shown (taken once). */
+export function claimSent<R>(): Sent<R>[] {
+  const out = unclaimed as Sent<R>[]
+  unclaimed = []
+  return out
+}
+
+/** Tests: forget results and any flush state. */
+export function resetQueueState(): void {
+  inflight = null
+  unclaimed = []
 }
 
 /** Network down, timeout or 5xx: show offline guidance. 4xx keeps the normal error message. */
@@ -146,7 +198,9 @@ export function isUnreachable(e: unknown): boolean {
   return !(e instanceof ApiError) || e.code === 'network' || e.code === 'server'
 }
 
-export const ANALYZE_TIMEOUT_MS = 45_000
+/** Longer than the server's whole-step deadline (35 s, backend gemini/structured.py), so the
+ * browser never gives up on work the server is still finishing and then re-sends it. */
+export const ANALYZE_TIMEOUT_MS = 55_000
 
 export interface ReportInput {
   text: string

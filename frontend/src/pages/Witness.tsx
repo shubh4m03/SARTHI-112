@@ -415,8 +415,10 @@ function OfflineResult({
   useEffect(() => headingRef.current?.focus(), [])
   const label = wk(`type_${type}`, type)
   const aid = firstAidFor(type, lang)
+  // Nothing was checked: the SMS says so and carries the user's words, not the keyword guess.
   const summary: SmsSummary = {
     type: label,
+    unverified: true,
     condition: clip(text, 80),
     gps: gps ? { lat: gps.lat, lng: gps.lng, accuracy: gps.accuracy_m } : null,
     time: at,
@@ -488,7 +490,13 @@ export default function Witness() {
   const [draftNote, setDraftNote] = useState<WKey | null>(null)
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [sent, setSent] = useState<Sent<AnalyzeResponse>[]>([])
-  const flushing = useRef(false)
+  // A queued result opens only when the user asks: it never replaces the form on its own.
+  const [viewSent, setViewSent] = useState(false)
+  const [queueNote, setQueueNote] = useState<WKey | null>(null)
+  const queueHeadingRef = useRef<HTMLHeadingElement>(null)
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const deleteRefs = useRef(new Map<string, HTMLButtonElement>())
+  const [focusAfterDelete, setFocusAfterDelete] = useState<string | null>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (error && step === 'report') errorRef.current?.focus()
@@ -535,24 +543,48 @@ export default function Witness() {
   }, [])
 
   // Queued drafts are sent oldest first when the page opens and whenever the phone comes back online.
+  // One flush runs per page (shared in queue.ts); results of a flush that outlives this mount wait
+  // for the next one. An AI-busy reply keeps the draft for later.
   useEffect(() => {
+    let alive = true
     async function flush() {
-      if (flushing.current || navigator.onLine === false) return
-      flushing.current = true
+      if (navigator.onLine === false) return
+      let busy = false
       try {
-        const done = await flushQueue(analyzeReport)
-        if (done.length) setSent((s) => [...s, ...done])
+        const done = await flushQueue(analyzeReport, {
+          keep: (r) => {
+            const b = Boolean(r.card.ai?.busy)
+            busy ||= b
+            return b
+          },
+          active: () => alive,
+        })
+        if (!alive) return
+        if (done.length) {
+          setSent((s) => [...s, ...done])
+          setQueueNote('queueReady')
+        } else if (busy) setQueueNote('queueBusy')
       } catch {
         // Storage unavailable: drafts stay where they are.
-      } finally {
-        flushing.current = false
       }
-      await refreshDrafts()
+      if (alive) await refreshDrafts()
     }
     void refreshDrafts().then(() => flush())
     window.addEventListener('online', flush)
-    return () => window.removeEventListener('online', flush)
+    return () => {
+      alive = false
+      window.removeEventListener('online', flush)
+    }
   }, [refreshDrafts])
+
+  // After a delete, focus moves to the next draft's Delete button, else the queue heading, else the
+  // report box, so keyboard and screen-reader users are not dropped to the top of the page.
+  useEffect(() => {
+    if (focusAfterDelete === null) return
+    const nextBtn = drafts.find((d) => d.id === focusAfterDelete) ? deleteRefs.current.get(focusAfterDelete) : undefined
+    ;(nextBtn ?? (drafts.length ? queueHeadingRef.current : textRef.current))?.focus()
+    setFocusAfterDelete(null)
+  }, [drafts, focusAfterDelete])
 
   async function onPhoto(file: File | undefined) {
     if (!file) return
@@ -625,8 +657,12 @@ export default function Witness() {
   }
 
   async function removeDraft(id: string) {
+    const i = drafts.findIndex((d) => d.id === id)
+    const after = drafts[i + 1] ?? drafts[i - 1]
     await deleteDraft(id).catch(() => undefined)
     await refreshDrafts()
+    setQueueNote('draftDeleted')
+    setFocusAfterDelete(after ? after.id : '')
   }
 
   function reset() {
@@ -640,26 +676,7 @@ export default function Witness() {
     setStep('report')
   }
 
-  const next = sent[0]
-  if (next && step !== 'analyzing' && step !== 'result' && next.result.card.ai?.busy) {
-    // A queued draft reached the server but the AI check was busy: same fail-closed guidance.
-    const drop = () => setSent((list) => list.slice(1))
-    const g = next.draft.gps
-    return (
-      <OfflineResult
-        key={next.draft.id}
-        text={next.draft.text}
-        type={classifyIncident(next.draft.text)}
-        gps={g ? { lat: g.lat, lng: g.lng, accuracy_m: g.accuracy } : null}
-        at={next.analyzedAt}
-        draftNote={null}
-        busy
-        onSave={drop}
-        onBack={drop}
-        onReset={drop}
-      />
-    )
-  }
+  const next = viewSent ? sent[0] : undefined
   if (next && step !== 'analyzing' && step !== 'result') {
     return (
       <Result
@@ -673,7 +690,11 @@ export default function Witness() {
         onUpdate={(card, token) =>
           setSent((list) => list.map((x, i) => (i === 0 ? { ...x, result: { ...x.result, card, analysis_token: token } } : x)))
         }
-        onReset={() => setSent((list) => list.slice(1))}
+        onReset={() => {
+          setSent((list) => list.slice(1))
+          setViewSent(false)
+          setQueueNote(null)
+        }}
       />
     )
   }
@@ -730,9 +751,20 @@ export default function Witness() {
         <PrivacyNotice id="input-privacy" />
       </div>
 
+      <div className="grid gap-2">
+        <output className="block" aria-live="polite" data-testid="queue-note">
+          {queueNote === 'queueReady' && sent.length === 0 ? '' : queueNote ? w(queueNote) : ''}
+        </output>
+        {sent.length > 0 && (
+          <Button variant="outline" className="justify-self-start" onClick={() => setViewSent(true)}>
+            {w('viewResult')}
+          </Button>
+        )}
+      </div>
+
       {drafts.length > 0 && (
         <section aria-labelledby="queue-h" className="grid gap-2 rounded-xl border border-line bg-surface p-4">
-          <h2 id="queue-h" className="font-serif text-xl font-semibold">
+          <h2 id="queue-h" ref={queueHeadingRef} tabIndex={-1} className="font-serif text-xl font-semibold outline-none">
             {w('queueHeading')}
           </h2>
           <p className="text-sm text-ink-soft">{w('queueHelp')}</p>
@@ -742,7 +774,15 @@ export default function Witness() {
                 <span id={`draft-${d.id}`} className="min-w-0 flex-1 break-words">
                   {w('capturedAt')} {formatClock(new Date(d.capturedAt))}: {clip(d.text, 80)}
                 </span>
-                <Button variant="ghost" aria-describedby={`draft-${d.id}`} onClick={() => void removeDraft(d.id)}>
+                <Button
+                  variant="ghost"
+                  aria-describedby={`draft-${d.id}`}
+                  ref={(el) => {
+                    if (el) deleteRefs.current.set(d.id, el)
+                    else deleteRefs.current.delete(d.id)
+                  }}
+                  onClick={() => void removeDraft(d.id)}
+                >
                   <Trash2 aria-hidden="true" className="size-5" />
                   {w('deleteDraft')}
                 </Button>
@@ -795,6 +835,7 @@ export default function Witness() {
           {w('transcriptHelp')}
         </p>
         <textarea
+          ref={textRef}
           id="report-text"
           value={text}
           maxLength={MAX_CHARS}

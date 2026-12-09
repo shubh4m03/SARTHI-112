@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     gemini_fallback_model: str = "gemini-2.5-flash-lite"
     gemini_daily_call_cap: int = Field(default=400, ge=1)
+    # Abuse limits in front of the shared daily cap (counted API attempts, in memory).
+    gemini_client_daily_calls: int = Field(default=80, ge=1)  # one client address, per IST day
+    gemini_calls_per_minute: int = Field(default=20, ge=1)  # all clients together
     demo_fixtures: bool = False
     # Storage.
     db_path: Path = Path("/data/sarthi.db")

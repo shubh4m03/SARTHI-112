@@ -25,7 +25,7 @@
 
 Offline mode isolates the deterministic layer, the part that decides what people are told. It runs in CI (`tests/test_benchmark.py`), so a regression in the rules fails the build.
 
-Live mode measures Gemini's extraction plus the rules end to end. It needs `GEMINI_API_KEY` in the environment (or `backend/.env`), along with the app's other required settings, `CARD_HMAC_KEY` and `CONSOLE_ADMIN_TOKEN`. One run makes about 30 real calls against the free-tier quota, so run it once, not in a loop, and never in CI.
+Live mode measures Gemini's extraction plus the rules end to end. It needs only `GEMINI_API_KEY` in the environment (or `backend/.env`): the script supplies bench-only placeholder values for `CARD_HMAC_KEY` and `CONSOLE_ADMIN_TOKEN`, so never export real ones for it. The app's 20-calls-per-minute ceiling also applies, so a live run may report some cases as busy. One run makes about 30 real calls against the free-tier quota, so run it once, not in a loop, and never in CI.
 
 The offline run needs no key and no network. Separately, the app's demo samples can be served from recorded fixtures (`DEMO_FIXTURES=1`, or automatically from 90% of the daily cap). Those fixtures are for keeping the live demo working when quota is low; they are not used by this benchmark and do not count as live accuracy.
 

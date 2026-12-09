@@ -160,9 +160,11 @@ def test_location_is_gps_only():
     nothing = GroundedStr(value=None, quote=None, confidence=0.0)
     gps = GeoPoint(lat=31.2536, lng=75.7037, accuracy_m=20)
 
+    # A named place is never VERIFIED just because GPS exists: the fix may be far from it.
     both, _ = asyncio.run(verify_location(place, text, gps))
-    assert both.status is Status.VERIFIED and both.sources == ["gps"]
+    assert both.status is Status.UNCONFIRMED and both.claim == "Amritsar bus stand"
     assert "not checked on a map" in both.reason
+    assert both.evidence["gps"] is not None
     spoken, _ = asyncio.run(verify_location(place, text, None))
     assert spoken.status is Status.UNCONFIRMED
     gps_only, _ = asyncio.run(verify_location(nothing, text, gps))
@@ -172,7 +174,12 @@ def test_location_is_gps_only():
     weak, warnings = asyncio.run(
         verify_location(nothing, text, gps.model_copy(update={"accuracy_m": 5000}))
     )
-    assert "gps_weak" in warnings and weak.status is Status.VERIFIED
+    # A rough fix is never VERIFIED, alone or with a named place.
+    assert "gps_weak" in warnings and weak.status is Status.UNCONFIRMED
+    weak_both, _ = asyncio.run(
+        verify_location(place, text, gps.model_copy(update={"accuracy_m": 5000}))
+    )
+    assert weak_both.status is Status.UNCONFIRMED
 
 
 def test_maps_module_removed():

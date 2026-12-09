@@ -24,7 +24,8 @@ function signature(card: CardView): string {
   return `${card.verdict}|${card.official?.version ?? 0}|${card.official?.state ?? ''}`
 }
 
-const latest = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b))
+/** A card past its expire_at is gone on the server, so it is never shown, from any cache. */
+const isExpired = (card: CardView) => Date.parse(card.expire_at) <= Date.now()
 
 const browserOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
@@ -38,41 +39,68 @@ export function useLiveCard(id: string, intervalMs = POLL_MS): LiveCard {
   const [live, setLive] = useState<LiveCard>({ state: 'loading' })
   const etag = useRef<string | null>(null)
   const last = useRef<CardView | null>(null)
+  /** When `last` was really verified by the server (ms epoch), or null if unknown. */
+  const lastAt = useRef<number | null>(null)
 
   const markOffline = useCallback(() => {
     setLive((cur) => (cur.state === 'ok' && !cur.offline ? { ...cur, offline: true } : cur))
   }, [])
 
   const tick = useCallback(async () => {
+    const gone = () => {
+      removeSavedCard(id)
+      last.current = null
+      lastAt.current = null
+      setLive({ state: 'not-found' })
+    }
     try {
       const res = await fetchCard(id, etag.current)
       if (res.status === 'not-modified') {
         const now = Date.now()
         if (last.current) saveCard(id, last.current, now)
+        lastAt.current = now
         setLive((cur) => (cur.state === 'ok' ? { ...cur, offline: browserOffline(), verifiedAt: now } : cur))
         return
       }
-      if (res.status === 'not-found') {
-        removeSavedCard(id)
-        setLive({ state: 'not-found' })
-        return
+      if (res.status === 'not-found') return gone()
+      let card = res.card
+      let verifiedAt: number | null
+      if (res.fromCache) {
+        // The service worker's copy, the saved copy and the one on screen can be different versions.
+        // Show whichever was verified last, with its own time: never an old status with a newer time.
+        verifiedAt = res.fetchedAt
+        const saved = getSavedCard(id)
+        if (saved && (verifiedAt === null || saved.verifiedAt > verifiedAt)) {
+          card = saved.card
+          verifiedAt = saved.verifiedAt
+        }
+        if (last.current && lastAt.current !== null && (verifiedAt === null || lastAt.current > verifiedAt)) {
+          card = last.current
+          verifiedAt = lastAt.current
+        }
+        // The cached validator belongs to the SW copy only.
+        etag.current = card === res.card ? res.etag : null
+      } else {
+        verifiedAt = Date.now()
+        etag.current = res.etag
+        saveCard(id, card, verifiedAt)
       }
+      // A live 200 is the server's word; a cached or saved copy may have outlived its expire_at.
+      if (res.fromCache && isExpired(card)) return gone()
       const prev = last.current
-      const changed = prev !== null && signature(prev) !== signature(res.card)
-      etag.current = res.etag
-      last.current = res.card
-      const verifiedAt = res.fromCache ? latest(res.fetchedAt, getSavedCard(id)?.verifiedAt ?? null) : Date.now()
-      if (!res.fromCache && verifiedAt !== null) saveCard(id, res.card, verifiedAt)
+      const changed = prev !== null && signature(prev) !== signature(card)
+      last.current = card
+      lastAt.current = verifiedAt
       setLive((cur) => ({
         state: 'ok',
-        card: res.card,
+        card,
         changedAt: changed ? Date.now() : cur.state === 'ok' ? cur.changedAt : null,
         offline: res.fromCache || browserOffline(),
-        // A cached copy can be older than our last 304, and may lack a timestamp: keep the latest we know.
-        verifiedAt: latest(verifiedAt, cur.state === 'ok' ? cur.verifiedAt : null),
+        verifiedAt,
       }))
     } catch {
       if (last.current !== null) {
+        if (isExpired(last.current)) return gone()
         // Keep showing the last good card, marked as not re-checkable.
         markOffline()
         return
@@ -80,6 +108,7 @@ export function useLiveCard(id: string, intervalMs = POLL_MS): LiveCard {
       const saved = getSavedCard(id)
       if (saved) {
         last.current = saved.card
+        lastAt.current = saved.verifiedAt
         setLive({ state: 'ok', card: saved.card, changedAt: null, offline: true, verifiedAt: saved.verifiedAt })
       } else setLive({ state: 'error' })
     }
@@ -88,6 +117,7 @@ export function useLiveCard(id: string, intervalMs = POLL_MS): LiveCard {
   useEffect(() => {
     etag.current = null
     last.current = null
+    lastAt.current = null
     let timer: ReturnType<typeof setInterval> | null = null
     const start = () => {
       if (timer === null) timer = setInterval(tick, intervalMs)

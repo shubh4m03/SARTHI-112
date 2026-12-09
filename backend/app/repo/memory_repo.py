@@ -4,7 +4,7 @@ import asyncio
 import time
 from datetime import datetime
 
-from app.repo.base import PURGE_EVERY_S, ChainNotFound, now_utc, usage_cutoff_day
+from app.repo.base import PURGE_EVERY_S, ChainConflict, ChainNotFound, now_utc, usage_cutoff_day
 from app.schemas import AlertChain, CapMessage, StoredCard
 
 
@@ -25,11 +25,15 @@ class MemoryRepo:
     async def put_chain(self, chain: AlertChain) -> None:
         self._chains[chain.chain_id] = chain
 
-    async def append_message(self, chain_id: str, msg: CapMessage) -> AlertChain:
+    async def append_message(
+        self, chain_id: str, msg: CapMessage, expected_count: int | None = None
+    ) -> AlertChain:
         async with self._lock:
             chain = self._chains.get(chain_id)
             if chain is None:
                 raise ChainNotFound(chain_id)
+            if expected_count is not None and len(chain.messages) != expected_count:
+                raise ChainConflict(chain_id)
             updated = chain.model_copy(update={"messages": [*chain.messages, msg]})
             self._chains[chain_id] = updated
             return updated
@@ -44,6 +48,12 @@ class MemoryRepo:
         if card is None or card.expire_at <= now_utc():
             return None
         return card
+
+    async def chain_in_use(self, chain_id: str, now: datetime) -> bool:
+        return any(
+            c.expire_at > now and c.check is not None and c.check.chain_id == chain_id
+            for c in self._cards.values()
+        )
 
     async def incr_gemini_calls(self, day: str) -> int:
         async with self._lock:

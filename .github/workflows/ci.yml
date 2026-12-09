@@ -77,8 +77,14 @@ jobs:
         run: docker build -t sarthi-112:ci .
       - name: Boot with a root-owned /data volume and probe health
         run: |
-          docker volume create sarthi-data
-          docker run -d --name sarthi -p 8080:8080 -v sarthi-data:/data \
+          # A bind mount of a root-owned host directory: Docker does not copy the image's
+          # (already chowned) /data into it, so only the entrypoint's chown makes it writable.
+          sudo rm -rf /tmp/sarthi-data
+          sudo mkdir -p /tmp/sarthi-data
+          sudo chown 0:0 /tmp/sarthi-data
+          sudo chmod 755 /tmp/sarthi-data
+          test "$(stat -c %u /tmp/sarthi-data)" = "0"
+          docker run -d --name sarthi -p 8080:8080 -v /tmp/sarthi-data:/data \
             -e GEMINI_API_KEY="ci-$(openssl rand -hex 8)" \
             -e CARD_HMAC_KEY="$(openssl rand -hex 32)" \
             -e CONSOLE_ADMIN_TOKEN="$(openssl rand -hex 16)" \
@@ -96,6 +102,13 @@ jobs:
           docker exec -u 10001 sarthi test -w /data
           docker exec sarthi ls -ln /data
           test "$(docker exec sarthi stat -c %u /data/sarthi.db)" = "10001"
+          test "$(docker exec sarthi stat -c %u /data)" = "10001"
+      - name: Used /data, not the silent /tmp fallback
+        run: |
+          if docker logs sarthi 2>&1 | grep -E 'db_path_fallback|usage_not_persistent'; then
+            echo "the app could not use /data" >&2
+            exit 1
+          fi
       - name: Container logs
         if: always()
         run: docker logs sarthi || true

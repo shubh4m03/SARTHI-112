@@ -1,7 +1,8 @@
 """Gemini through the Developer API (free tier, GEMINI_API_KEY). No Vertex AI, no Cloud.
 
-One analysis step = one call to the primary model. On quota, rate limit, 5xx or timeout it
-retries ONCE on the fallback model (never the same model), then raises GeminiBusy.
+One analysis step = one call to the primary model. On quota, rate limit, 5xx, timeout or a
+transport failure it retries ONCE on the fallback model (never the same model), then raises
+GeminiBusy.
 Every attempt is counted against the daily cap first; answers are cached for 10 minutes.
 Config: temperature 0.2, JSON mime type + response schema, thinking off on 2.5 models.
 Never logs prompts or outputs: only task, model, latency, token counts and status code.
@@ -12,6 +13,7 @@ import time
 from collections.abc import Callable
 from typing import Any, Literal, NamedTuple, Protocol
 
+import httpx
 import structlog
 from google import genai
 from google.genai import errors, types
@@ -75,7 +77,9 @@ def build_config(model: str, system: str, schema: dict[str, Any]) -> types.Gener
 
 
 def _is_retryable(exc: BaseException) -> bool:
-    if isinstance(exc, TimeoutError):
+    # Timeouts and transport failures (DNS, connect, reset, httpx timeouts) are outages:
+    # the other model may still answer, and if not the result is "busy", not "invalid".
+    if isinstance(exc, (TimeoutError, httpx.TransportError, ConnectionError)):
         return True
     if isinstance(exc, errors.APIError):
         status = (exc.status or "").upper()

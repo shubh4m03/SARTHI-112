@@ -3,13 +3,18 @@
 The cache keeps the last 200 validated answers for 10 minutes, so a judge pressing the same
 sample twice costs one call. The cap counts every real API attempt (each model, each schema
 fix-up) per IST day in the repo, and stops live calls before the free quota runs out.
+In front of the shared cap, two in-memory limits stop one client (or a burst) from spending
+the whole day: a per-client daily allowance, keyed by a salted hash of the client address
+(the address itself is never stored or logged), and an app-wide per-minute ceiling.
 Nothing here stores or logs user content: cache keys are hashes, values live in memory only.
 """
 
 import hashlib
 import json
+import secrets
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -105,17 +110,70 @@ class DailyCapReached(Exception):
     """Today's call budget is spent. Callers treat this as "AI busy" and fail closed."""
 
 
+class RateLimited(DailyCapReached):
+    """This client's daily allowance, or the app-wide per-minute ceiling, is spent."""
+
+
+_client: ContextVar[str | None] = ContextVar("gemini_client", default=None)
+
+
+class Budgets:
+    """Per-client daily allowance and app-wide per-minute ceiling, in process memory.
+
+    Client keys are sha256(random per-process salt + address): never the address itself.
+    """
+
+    def __init__(self) -> None:
+        self.salt = secrets.token_bytes(16)
+        self.day = ""
+        self.per_client: dict[str, int] = {}
+        self.window: deque[float] = deque()
+
+    def client_key(self, address: str) -> str:
+        return hashlib.sha256(self.salt + address.encode("utf-8")).hexdigest()
+
+    def take(self, client: str | None, day: str, now: float) -> None:
+        """Record one attempt, or raise RateLimited. No await inside: atomic on the loop."""
+        s = get_settings()
+        if day != self.day:
+            self.day, self.per_client = day, {}
+        while self.window and now - self.window[0] >= 60.0:
+            self.window.popleft()
+        if len(self.window) >= s.gemini_calls_per_minute:
+            raise RateLimited("minute")
+        if client is not None and self.per_client.get(client, 0) >= s.gemini_client_daily_calls:
+            raise RateLimited("client")
+        self.window.append(now)
+        if client is not None:
+            self.per_client[client] = self.per_client.get(client, 0) + 1
+
+    def reset(self) -> None:
+        self.day = ""
+        self.per_client = {}
+        self.window.clear()
+
+
+budgets = Budgets()
+
+
+def bind_client(address: str) -> None:
+    """Attribute this request's Gemini attempts to one client (hashed at once)."""
+    _client.set(budgets.client_key(address))
+
+
 async def reserve_call(repo: Repo | None = None) -> int:
     """Count one real API attempt against today's cap, or raise DailyCapReached.
 
     Reads first so a full day never increments further; the increment's return value
-    re-checks under concurrency (two requests racing for the last slot).
+    re-checks under concurrency (two requests racing for the last slot). The per-client
+    allowance and per-minute ceiling are checked before the shared counter moves.
     """
     r = repo or get_repo()
     cap = get_settings().gemini_daily_call_cap
     day = ist_day()
     if await r.get_gemini_calls(day) >= cap:
         raise DailyCapReached(day)
+    budgets.take(_client.get(), day, time.monotonic())
     count = await r.incr_gemini_calls(day)
     if count > cap:
         raise DailyCapReached(day)
@@ -129,8 +187,21 @@ async def usage_ratio(repo: Repo | None = None) -> float:
     return await r.get_gemini_calls(ist_day()) / cap
 
 
+def usage_persists(repo: Repo) -> bool:
+    """False when the call counter lives on storage that a restart wipes (e.g. /tmp).
+
+    Only SqliteRepo knows its file; other repos (tests, local dev) report nothing.
+    """
+    return bool(getattr(repo, "usage_persistent", True))
+
+
 async def prefer_fixtures(repo: Repo | None = None) -> bool:
-    """Demo samples use recorded fixtures in fixture mode, or once 90% of the cap is used."""
-    if get_settings().demo_fixtures:
+    """Demo samples use recorded fixtures in fixture mode, or once 90% of the cap is used.
+
+    When the counter cannot survive a restart, today's real usage is unknown, so samples
+    always use fixtures: a fresh 0 must not send the demo live into an exhausted quota.
+    """
+    r = repo or get_repo()
+    if get_settings().demo_fixtures or not usage_persists(r):
         return True
-    return await usage_ratio(repo) >= SAMPLE_SWITCH_RATIO
+    return await usage_ratio(r) >= SAMPLE_SWITCH_RATIO

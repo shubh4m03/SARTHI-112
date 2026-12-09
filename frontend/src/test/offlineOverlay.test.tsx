@@ -110,6 +110,28 @@ describe('offline overlay on the live card', () => {
     expectCall112()
   })
 
+  it('a service-worker copy older than the saved card never shows with the newer time', async () => {
+    const cachedAt = Date.now() - 4 * 3_600_000
+    const savedAt = Date.now() - 60 * 60_000
+    // The SW holds the 10:00 ACTIVE copy; a page that bypassed the SW saved the 14:00 CANCELLED one.
+    saveCard(ID, makeCard({ verdict: 'OFFICIAL_CANCELLED' }), savedAt)
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(cachedResponse(makeCard(), cachedAt))))
+    open()
+    const notice = await screen.findByTestId('offline-notice')
+    expect(notice).toHaveTextContent(`Last verified ${formatVerified(savedAt, 'en')}`)
+    expect(screen.getByTestId('verdict-stamp')).not.toHaveTextContent('Official alert active')
+    expectCall112()
+  })
+
+  it('a service-worker copy past expire_at is treated as expired, not shown', async () => {
+    const card = makeCard({ expire_at: new Date(Date.now() - 60_000).toISOString() })
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(cachedResponse(card, Date.now() - 3_600_000))))
+    open()
+    expect(await screen.findByText('This link has expired or does not exist.')).toBeInTheDocument()
+    expect(screen.queryByTestId('verdict-stamp')).toBeNull()
+    expectCall112()
+  })
+
   it('when the first load fails, a saved card opens marked offline', async () => {
     const verifiedAt = Date.now() - 60 * 60_000
     saveCard(ID, makeCard(), verifiedAt)

@@ -5,12 +5,14 @@ replaces only the Gemini step: grounding, registry matching and rules run exactl
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import HTTPException
+from pydantic import BaseModel
 
 from app.gemini.guard import prefer_fixtures
 from app.gemini.structured import Outcome, sample_meta
@@ -46,14 +48,33 @@ def get_sample(sample_id: str, mode: Mode) -> Sample:
     return sample
 
 
+def check_recorded(sample: Sample) -> Outcome[ClaimExtraction]:
+    return Outcome(ClaimExtraction.model_validate(sample.extraction), sample_meta())
+
+
+def witness_recorded(sample: Sample) -> Outcome[ExtractionResult]:
+    return Outcome(ExtractionResult.model_validate(sample.extraction), sample_meta())
+
+
 async def check_fixture(sample: Sample, repo: Repo) -> Outcome[ClaimExtraction] | None:
     """The recorded Check extraction when fixtures are preferred now, else None (go live)."""
     if not await prefer_fixtures(repo):
         return None
-    return Outcome(ClaimExtraction.model_validate(sample.extraction), sample_meta())
+    return check_recorded(sample)
 
 
 async def witness_fixture(sample: Sample, repo: Repo) -> Outcome[ExtractionResult] | None:
     if not await prefer_fixtures(repo):
         return None
-    return Outcome(ExtractionResult.model_validate(sample.extraction), sample_meta())
+    return witness_recorded(sample)
+
+
+def busy_fallback[T: BaseModel](
+    outcome: Outcome[T], sample: Sample | None, recorded: Callable[[Sample], Outcome[T]]
+) -> Outcome[T]:
+    """A sample whose live call came back "AI busy" (Google 429 on both models, daily cap)
+    serves its recorded fixture instead: the app's own counter can read low while Google's
+    quota (which resets at midnight Pacific, not IST) is already spent."""
+    if sample is not None and outcome.value is None and outcome.ai.busy:
+        return recorded(sample)
+    return outcome

@@ -13,7 +13,7 @@ from app.config import get_settings
 from app.domain.cards import CONTRADICTS_REASON, build_view, new_card_id
 from app.domain.matching import Match, match_chain
 from app.gemini.client import LLM
-from app.gemini.samples import Sample, check_fixture
+from app.gemini.samples import Sample, busy_fallback, check_fixture, check_recorded
 from app.gemini.tasks import extract_claims
 from app.repo import Repo, now_utc
 from app.schemas import (
@@ -59,7 +59,8 @@ def ground_claims(ex: ClaimExtraction, text: str) -> tuple[dict[str, Verificatio
                 claim=str(value),
                 status=Status.UNCONFIRMED,
                 reason="Not found in the message's own words, so it is ignored.",
-                evidence={"quote": gv.quote, "grounded": False},
+                # The model's ungrounded "quote" is not the user's text: it is never stored.
+                evidence={"quote": None, "grounded": False},
             )
             kept[name] = None
         else:
@@ -111,7 +112,8 @@ def apply_match(
     if gps_km and gps is not None:
         checks["your_location"] = VerificationCheck(
             field="your_location",
-            claim=f"{gps.lat:.4f}, {gps.lng:.4f}",
+            # Coarse (3 decimals, about 100 m): every check stores a card for 24 h.
+            claim=f"{gps.lat:.3f}, {gps.lng:.3f}",
             status=Status.VERIFIED,
             sources=["gps", "registry"],
             reason=f"Your phone is inside the official alert area ({gps_km} km from its centre).",
@@ -152,6 +154,7 @@ async def run_check(
     outcome = (await check_fixture(sample, repo) if sample else None) or await extract_claims(
         llm, text
     )
+    outcome = busy_fallback(outcome, sample, check_recorded)
     fail_closed = outcome.value is None
     ex = outcome.value or ClaimExtraction()
     checks, grounded = ground_claims(ex, text)

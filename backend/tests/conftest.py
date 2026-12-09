@@ -13,6 +13,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
+from app.gemini import guard  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.repo import MemoryRepo, set_repo  # noqa: E402
 from app.schemas import AlertChain, CapMessage, Hazard, MsgType, Severity  # noqa: E402
@@ -20,6 +21,14 @@ from app.security import limiter  # noqa: E402
 
 NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
 CONSOLE = {"Authorization": f"Bearer {get_settings().console_admin_token.get_secret_value()}"}
+
+
+@pytest.fixture(autouse=True)
+def _fresh_budgets() -> Iterator[None]:
+    """Per-client and per-minute Gemini budgets are process-wide: each test starts empty."""
+    guard.budgets.reset()
+    yield
+    guard.budgets.reset()
 
 
 @pytest.fixture

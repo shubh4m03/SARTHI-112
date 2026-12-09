@@ -47,11 +47,12 @@ flowchart TB
 | Data | Where | Lifetime |
 |---|---|---|
 | Voice, photo | Request memory only | One request |
-| Transcript / typed text | Browser; sent once to `/api/witness/analyze` | Not stored |
+| Transcript / typed text | Browser; sent once to `/api/witness/analyze` or `/api/check` | Full text not stored. A check card keeps short quotes found in the message's own words (see below) |
 | Verified witness state | Signed `analysis_token` held by the browser | 30 min |
-| Shared card | SQLite `cards`, keyed by `sha256(id)`: verified fields only | 24 h (expired = not found; purged at startup and periodically) |
+| Card | SQLite `cards`, keyed by `sha256(id)`. Every `/api/check` stores one (claim fields with their status, grounded quotes, coarse `your_location` when matched by GPS); a Witness card only on Share (every field, location and the shared GPS fix) | 24 h (expired = not found; purged at startup and periodically) |
 | Alert chains | SQLite `chains` (demo sample bulletins, seeded idempotently at startup) | Until reset |
-| Gemini call count | SQLite `gemini_usage`, one row per IST day | Kept for a short window, then purged |
+| Gemini call count | SQLite `gemini_usage`, one row per IST day | Kept for a short window, then purged. Per day only on a persistent volume; with `DB_PATH` in a temp dir it restarts at 0 on each boot (samples then always use fixtures) |
+| Per-client Gemini allowance | Process memory, keyed by a salted hash of the client address | One IST day (lost on restart) |
 | AI answer cache | Process memory, keyed by an input hash | 10 min |
 
 ## Hosting and startup

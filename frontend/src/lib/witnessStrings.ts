@@ -138,6 +138,10 @@ const en = {
   queueHeading: 'Waiting to send',
   queueHelp: 'Saved on this phone only. Sent in order when you are back online.',
   deleteDraft: 'Delete draft',
+  draftDeleted: 'Draft deleted.',
+  queueReady: 'A saved report was analysed. Open it when you are ready.',
+  viewResult: 'View result',
+  queueBusy: 'AI check busy. Saved reports stay on this phone and will be sent later.',
   capturedAt: 'Captured at',
   analyzedAt: 'Analyzed at',
 }
@@ -280,6 +284,10 @@ const hi: Record<Key, string> = {
   queueHeading: 'भेजे जाने का इंतज़ार',
   queueHelp: 'केवल इस फ़ोन पर सेव। ऑनलाइन होने पर क्रम से भेजी जाएँगी।',
   deleteDraft: 'ड्राफ़्ट हटाएँ',
+  draftDeleted: 'ड्राफ़्ट हटा दिया गया।',
+  queueReady: 'सेव की गई एक रिपोर्ट जाँची गई। तैयार हों तो खोलें।',
+  viewResult: 'नतीजा देखें',
+  queueBusy: 'AI जाँच व्यस्त है। सेव की गई रिपोर्टें इस फ़ोन पर रहेंगी और बाद में भेजी जाएँगी।',
   capturedAt: 'दर्ज करने का समय',
   analyzedAt: 'जाँच का समय',
 }
@@ -420,6 +428,10 @@ const pa: Record<Key, string> = {
   queueHeading: 'ਭੇਜੇ ਜਾਣ ਦੀ ਉਡੀਕ',
   queueHelp: 'ਸਿਰਫ਼ ਇਸ ਫ਼ੋਨ ਤੇ ਸੇਵ। ਆਨਲਾਈਨ ਹੋਣ ਤੇ ਕ੍ਰਮ ਵਿੱਚ ਭੇਜੀਆਂ ਜਾਣਗੀਆਂ।',
   deleteDraft: 'ਡਰਾਫ਼ਟ ਹਟਾਓ',
+  draftDeleted: 'ਡਰਾਫ਼ਟ ਹਟਾ ਦਿੱਤਾ ਗਿਆ।',
+  queueReady: 'ਸੇਵ ਕੀਤੀ ਇੱਕ ਰਿਪੋਰਟ ਜਾਂਚੀ ਗਈ। ਤਿਆਰ ਹੋਵੋ ਤਾਂ ਖੋਲ੍ਹੋ।',
+  viewResult: 'ਨਤੀਜਾ ਵੇਖੋ',
+  queueBusy: 'AI ਜਾਂਚ ਰੁੱਝੀ ਹੋਈ ਹੈ। ਸੇਵ ਕੀਤੀਆਂ ਰਿਪੋਰਟਾਂ ਇਸ ਫ਼ੋਨ ਤੇ ਰਹਿਣਗੀਆਂ ਅਤੇ ਬਾਅਦ ਵਿੱਚ ਭੇਜੀਆਂ ਜਾਣਗੀਆਂ।',
   capturedAt: 'ਦਰਜ ਕਰਨ ਦਾ ਸਮਾਂ',
   analyzedAt: 'ਜਾਂਚ ਦਾ ਸਮਾਂ',
 }

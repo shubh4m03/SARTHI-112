@@ -56,11 +56,11 @@ flowchart LR
 
 | Status | Badge | Produced when |
 |---|---|---|
-| VERIFIED | ✓ Verified | Independent evidence agrees: the official alert registry, phone GPS |
-| CORROBORATED | ◎ Corroborated | Two of the user's own sources agree: words + photo, or a place within 2 km of GPS |
+| VERIFIED | ✓ Verified | Independent evidence agrees: the official alert registry, or a phone GPS fix (accuracy better than 1 km) when no place is named |
+| CORROBORATED | ◎ Corroborated | Two of the user's own sources agree: words + photo |
 | USER_CONFIRMED | 👤 You confirmed | The user answered Yes to the clarifying question, or corrected the value |
 | UNCONFIRMED | ? Unconfirmed | One source only ("Caller reports"), or not found in the user's words (then excluded) |
-| CONFLICT | ⚠ Conflict | Sources disagree: the place is more than 2 km from GPS, or the words say fire while the photo shows a crash. Left out of the script and triggers a question |
+| CONFLICT | ⚠ Conflict | Sources disagree: the words say fire while the photo shows a crash. Left out of the script and triggers a question |
 | MISSING | — Missing | Not stated |
 
 Every badge uses icon, text and colour, never colour alone.
@@ -128,18 +128,20 @@ gcloud run deploy sarthi-112 --source . --region asia-south1 --allow-unauthentic
 A free tier can run out in the middle of a demo, so the app protects it in layers:
 
 - **Thinking off.** Every call uses a thinking budget of 0, which keeps answers fast and cheap.
-- **Fallback model.** If the primary model is busy (quota, HTTP 429, a 5xx or a timeout), the call moves once to the lighter fallback model, which has its own quota. It never hammers the same model.
+- **Fallback model.** If the primary model is busy (quota, HTTP 429, a 5xx, a timeout or a network failure), the call moves once to the lighter fallback model, which has its own quota. It never hammers the same model.
 - **10-minute cache.** The last 200 validated answers are kept in memory for 10 minutes, keyed by a hash of the input, so pressing the same sample twice costs one call. Nothing in the cache is written to disk or logs.
-- **Daily cap.** Every real API attempt is counted per day (India time) in SQLite. The cap defaults to 400 calls (`GEMINI_DAILY_CALL_CAP`). From 90% of the cap, the sample buttons serve recorded answers (labelled as samples) so the demo keeps working. At 100%, live checks **fail closed** with "AI check busy" and safe guidance. Call 112 is never affected.
+- **Per-client and per-minute limits.** One client address may spend at most 80 real attempts a day (`GEMINI_CLIENT_DAILY_CALLS`) and the whole app at most 20 a minute (`GEMINI_CALLS_PER_MINUTE`), so one script cannot use up the day's cap. Addresses are held only as salted hashes in memory.
+- **Daily cap.** Every real API attempt is counted per day (India time) in SQLite. The cap defaults to 400 calls (`GEMINI_DAILY_CALL_CAP`). From 90% of the cap, the sample buttons serve recorded answers (labelled as samples) so the demo keeps working; a sample whose live call comes back busy also falls back to its recording, because Google's own quota day (midnight Pacific) does not line up with the India day. At 100%, live checks **fail closed** with "AI check busy" and safe guidance. Call 112 is never affected.
+- **The count needs a persistent disk.** It is per day only when `DB_PATH` is on a volume (Railway with `/data` attached). On Render free (`DB_PATH=/tmp/sarthi.db`), or when the app falls back to `/tmp` because `/data` is not writable, the count restarts at 0 on every boot. The app detects this, logs `usage_not_persistent`, and then always serves the sample buttons from recordings; live non-sample checks still run until Google itself refuses, then fail closed.
 - **Small inputs.** Text is capped at 2,000 characters, photos are downscaled and re-encoded before upload, and voice is sent as compact FLAC, at most 60 seconds.
 - **`DEMO_FIXTURES=1`.** Forces the sample buttons to use recorded answers, for rehearsals that should not spend quota. A sample request always uses the server's own canonical sample text, never text sent by the browser.
 
 ### Hosting limits we accept
 
 - **Railway trial:** a one-time $5 credit valid for 30 days, no card. The service does not sleep (`sleepApplication: false`), runs one replica on the smallest instance, and uvicorn runs one worker. That is enough for a judged demo, not for production traffic.
-- **Render free (fallback):** the free web service sleeps when idle and takes about a minute to wake. Open the URL about one minute before the demo. We do not use a keep-alive pinger or cron job. Render's free tier has no persistent disk, so the database is rebuilt on each start, which is fine: see storage below.
+- **Render free (fallback):** the free web service sleeps when idle and takes about a minute to wake. Open the URL about one minute before the demo. We do not use a keep-alive pinger or cron job. Render's free tier has no persistent disk, so the database is rebuilt on each start: shared links and the daily call count are lost (see the cap note above and storage below).
 - **Storage:** SQLite in WAL mode, one file at `DB_PATH`. Expired cards are never returned and are purged at startup and periodically on writes. If the disk is ephemeral, the app still works, because the demo alert bulletins are seeded idempotently at every startup; only shared links made before a restart are lost.
-- **Location is GPS-only.** Geocoding would need a billed Maps key, so a spoken place name is never checked on a map. Phone GPS can be VERIFIED; a place named only in words stays UNCONFIRMED.
+- **Location is GPS-only.** Geocoding would need a billed Maps key, so a spoken place name is never checked on a map. A phone GPS fix on its own can be VERIFIED (not when its accuracy is worse than 1 km). A named place stays UNCONFIRMED even when GPS is shared, because the phone may be far from it: the 112 script then says "Caller reports: Near <place>" and the user is asked to confirm it.
 
 ### Free tier and your data
 
@@ -172,7 +174,8 @@ Emergencies often happen exactly where the network is weak or down: in a flood, 
 - **Saved cards.** Every card you open while online is saved on your phone (up to 10). Offline, it still opens, but it is greyed out and says "Last verified HH:MM · Can't re-check offline". The app never pretends a status is current when it cannot check it.
 - **Emergency contacts and SMS.** You can save up to five contacts. *Notify my contacts* opens your phone's SMS app with a short message that starts with "[SARTHI-112]" and includes what happened, the place, your GPS position if you shared it, and the time. It is always under 300 characters. A secondary *SMS 112 (where supported)* link sits next to Call 112, never in its place.
 - **Offline Witness guidance.** If a report cannot reach the server, the Witness page shows basic guidance instead: a best guess of the type of emergency from your own words, a large Call 112 button, the matching first-aid steps and the SMS option. It is clearly titled "Offline basic guidance. Not verified."
-- **Reports sent later.** You can save the report on your phone. It is sent automatically, oldest first, as soon as the network returns, and the result shows both when you captured it and when it was analysed.
+- **Reports sent later.** You can save the report on your phone. It is sent automatically, oldest first, as soon as the network returns (at most 3 automatic tries per report). If the AI check is busy, the report stays saved for later. A finished result never replaces what you are typing: a notice offers *View result*, and the result shows both when you captured it and when it was analysed.
+- **Unverified SMS is labelled.** When nothing could be checked (offline or AI busy), the SMS starts "[SARTHI-112] NOT VERIFIED. My own words: ..." and leaves out the guessed type.
 
 ### What does not work offline
 
@@ -186,7 +189,7 @@ Emergencies often happen exactly where the network is weak or down: in a flood, 
 
 - **Contacts stay on this phone.** They are stored only in this browser's local storage. They are never sent to the server and never logged. Messages are sent by your own SMS app, not by SARTHI-112.
 - **Drafts stay on the device until sent.** A queued report is kept in the browser's IndexedDB and deleted once it has been sent. You can delete it yourself at any time. Photos of 1 MB or more are not stored.
-- **GPS is read only when you press the button.** The position is kept in memory for that message only and is not saved.
+- **GPS is read only when you press the button.** It is then kept on this phone in three places: a report saved for later keeps a coarse position (about 100 m) until it is sent or deleted; a card you open is saved with its location fields (a witness card holds the position you shared) for up to 24 h; and the service worker caches the same card for up to 24 h, never past the card's expiry.
 
 ## Run locally
 
@@ -235,7 +238,7 @@ bash scripts/smoke_test.sh https://<domain>
 
 It checks health, the security headers, the PWA files, a sample check (expects *Official alert active*), the shared card's ETag and 304, that `call_112` is `tel:112`, and one live Gemini check. A live check that fails closed (AI busy, or AI unavailable such as a wrong key) is reported as WARN with `call_112` still checked, because failing closed is the designed behaviour; read the WARN line, since a wrong `GEMINI_API_KEY` also lands there. Run `scripts/model_smoke.py` to confirm the key and both models.
 
-**Render (fallback, free).** New → Web Service → connect the repository; Render detects the `Dockerfile`. Add the same variables, but use `DB_PATH=/tmp/sarthi.db` (the free plan has no disk). The free service sleeps when idle: open the URL about a minute before the demo.
+**Render (fallback, free).** New → Web Service → connect the repository; Render detects the `Dockerfile`. Add the same variables, but use `DB_PATH=/tmp/sarthi.db` (the free plan has no disk). The daily call count then restarts at 0 on every wake, so the sample buttons always use recorded answers there (the app switches this on itself and logs `usage_not_persistent`). The free service sleeps when idle: open the URL about a minute before the demo.
 
 The container starts as root only long enough to create and hand `/data` to the app user, then drops to uid 10001 before the server starts (`scripts/docker-entrypoint.sh`).
 
@@ -248,7 +251,7 @@ The container starts as root only long enough to create and hand `/data` to the 
 
 ## Privacy
 
-The photo and voice are processed once in memory and never stored. Nothing about a report is stored on the server unless the user creates a share link. A shared card holds only the verified fields and expires after 24 h: expired cards are never served and are purged from SQLite. Logs contain no text, images or coordinates. On the Gemini free tier, Google may use submitted content to improve its products, so the demo uses SIMULATED data and users are asked not to send sensitive personal information. On the phone itself, emergency contacts, saved cards and any report queued while offline are kept only in this browser; see [Privacy by design](#privacy-by-design).
+The photo and voice are processed once in memory and never stored. Nothing about a Witness report is stored on the server unless the user creates a share link. **Every Check stores a card for 24 h** (so its link works) whether or not it is shared: it holds every claim field with its status, short quotes of the message found in its own words, and, when the phone was inside the alert area, a coarse position (about 100 m). A shared Witness card holds every field with its status and the GPS fix the user shared. Cards expire after 24 h: expired cards are never served and are purged from SQLite. Logs contain no text, images or coordinates. On the Gemini free tier, Google may use submitted content to improve its products, so the demo uses SIMULATED data and users are asked not to send sensitive personal information. On the phone itself, emergency contacts, saved cards and any report queued while offline are kept only in this browser; see [Privacy by design](#privacy-by-design).
 
 ## Credits
 

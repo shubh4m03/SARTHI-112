@@ -123,7 +123,8 @@ def test_sample_with_photo_asks_people_question(client, llm):
 def test_script_plain_vs_caller_reports(client, llm):
     card = analyze(client, image=jpeg(), **LPU).json()["card"]
     en = card["operator_script"]["en"]
-    assert en.startswith("Emergency: road crash near LPU main gate.")
+    # The named place was not checked (GPS is sent separately): always the caller's words.
+    assert en.startswith("Emergency: road crash. Caller reports: Near LPU main gate.")
     assert "Caller reports: About 2 people involved." in en
     assert "Visible bleeding." in en and "Caller reports: Visible bleeding" not in en
     assert "Danger: moving traffic." in en
@@ -435,6 +436,38 @@ def test_type_no_answer_keeps_photo_as_hint(client, llm):
 def test_gps_only_location(client, llm):
     """GPS is the verified location, the spoken place stays the caller's words."""
     loc = fields(analyze(client, **LPU).json()["card"])["location"]
-    assert loc["status"] == "VERIFIED"
-    assert loc["sources"] == ["gps"]
+    assert loc["status"] == "UNCONFIRMED"
+    assert loc["claim"] == "LPU main gate"
     assert "not checked on a map" in loc["reason"]
+
+
+def test_named_place_with_far_gps_is_not_verified_and_is_asked(client, llm):
+    """A place named while the phone is 25 km away is never shown or scripted as verified."""
+    far = {"lat": 31.0, "lng": 75.5, "accuracy_m": 20}
+    body = analyze(client, **far).json()
+    card = body["card"]
+    loc = fields(card)["location"]
+    assert loc["status"] != "VERIFIED"
+    en = card["operator_script"]["en"]
+    assert "Caller reports: Near LPU main gate." in en
+    assert "near LPU main gate" not in en.split("Caller reports")[0]
+    # The place is asked about (after the incident type, since GPS is shared).
+    token, asked = body["analysis_token"], []
+    for _ in range(4):
+        q = card["clarifying_question"]
+        if q is None:
+            break
+        asked.append(q["id"])
+        r = client.post(
+            "/api/witness/clarify",
+            json={"analysis_token": token, "question_id": q["id"], "answer": "yes"},
+        ).json()
+        card, token = r["card"], r["analysis_token"]
+    assert "location_unconfirmed" in asked
+
+
+def test_weak_gps_is_not_verified(client, llm):
+    llm.scripts["extract_incident"] = [extraction(location_text=gv(None, None))]
+    card = analyze(client, lat=31.25, lng=75.70, accuracy_m=4000).json()["card"]
+    assert fields(card)["location"]["status"] == "UNCONFIRMED"
+    assert "gps_weak" in card["warnings"]

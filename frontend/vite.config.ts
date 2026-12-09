@@ -40,6 +40,11 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // A new deploy takes over at once. vite-plugin-pwa only adds these itself for
+        // injectRegister 'auto'; with 'script' (CSP) a new worker would wait until every tab closed,
+        // so old app shells (and old safety rules) kept running after a deploy.
+        skipWaiting: true,
+        clientsClaim: true,
         // The whole app shell, lazy route chunks included, so /offline opens with no network.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
         // Font subsets for scripts the app never renders (EN/HI/PA only) stay out of the precache.
@@ -79,11 +84,23 @@ export default defineConfig({
                       headers,
                     })
                   },
-                  cachedResponseWillBeUsed: async ({ cachedResponse }) => {
+                  cachedResponseWillBeUsed: async ({ cachedResponse, request }) => {
                     if (!cachedResponse) return null
+                    const body = await cachedResponse.arrayBuffer()
+                    let expireAt = Number.NaN
+                    try {
+                      expireAt = Date.parse(JSON.parse(new TextDecoder().decode(body)).expire_at)
+                    } catch {
+                      // Not a card body: served as is.
+                    }
+                    if (expireAt <= Date.now()) {
+                      // Past the card's own expire_at: gone on the server, so never shown offline.
+                      await (await caches.open('sarthi-cards')).delete(request.url)
+                      return null
+                    }
                     const headers = new Headers(cachedResponse.headers)
                     headers.set('x-from-cache', '1')
-                    return new Response(await cachedResponse.arrayBuffer(), {
+                    return new Response(body, {
                       status: cachedResponse.status,
                       statusText: cachedResponse.statusText,
                       headers,

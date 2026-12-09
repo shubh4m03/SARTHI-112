@@ -65,6 +65,8 @@ const en = {
   confirmYes: 'Yes, delete all',
   cancel: 'Cancel',
   cleared: 'All contacts deleted.',
+  added: 'Added',
+  removed: 'Removed',
 }
 
 type Key = keyof typeof en
@@ -126,6 +128,8 @@ const hi: Record<Key, string> = {
   confirmYes: 'हाँ, सब हटाएँ',
   cancel: 'रद्द करें',
   cleared: 'सभी संपर्क हटा दिए गए।',
+  added: 'जोड़ा गया:',
+  removed: 'हटाया गया:',
 }
 
 const pa: Record<Key, string> = {
@@ -185,6 +189,8 @@ const pa: Record<Key, string> = {
   confirmYes: 'ਹਾਂ, ਸਾਰੇ ਹਟਾਓ',
   cancel: 'ਰੱਦ ਕਰੋ',
   cleared: 'ਸਾਰੇ ਸੰਪਰਕ ਹਟਾ ਦਿੱਤੇ ਗਏ।',
+  added: 'ਜੋੜਿਆ ਗਿਆ:',
+  removed: 'ਹਟਾਇਆ ਗਿਆ:',
 }
 
 const TABLE: Record<Lang, Record<Key, string>> = { en, hi, pa }

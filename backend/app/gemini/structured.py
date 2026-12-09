@@ -4,6 +4,7 @@ A failed Outcome (value None) means "fail closed": callers build a safe card, ne
 one. `ai.busy` tells "AI busy" (quota, outage, daily cap) apart from an invalid answer.
 """
 
+import asyncio
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -16,6 +17,7 @@ from app.gemini.prompts import PROMPT_VERSION
 from app.schemas import AiMeta
 
 log = structlog.get_logger()
+DEADLINE_S = 35.0  # whole step; the browser's analyze timeout (frontend queue.ts) is longer
 
 FIX_SCHEMA = (
     "Your previous answer did not match the required JSON schema. "
@@ -51,6 +53,22 @@ def _parse[T: BaseModel](model: type[T], raw: str) -> T | None:
 
 
 async def structured[T: BaseModel](
+    llm: LLM, *, task: str, system: str, parts: list[Any], model: type[T]
+) -> Outcome[T]:
+    """One step, ended after DEADLINE_S in total (primary, fallback and fix-up together).
+
+    The browser waits longer than this for /witness/analyze, so a slow Gemini never makes
+    it give up, keep the draft and re-send it (spending the counted attempts again).
+    """
+    try:
+        async with asyncio.timeout(DEADLINE_S):
+            return await _structured(llm, task=task, system=system, parts=parts, model=model)
+    except TimeoutError:
+        log.warning("structured_failed", task=task, reason="deadline")
+        return Outcome(None, unavailable(busy=True))
+
+
+async def _structured[T: BaseModel](
     llm: LLM, *, task: str, system: str, parts: list[Any], model: type[T]
 ) -> Outcome[T]:
     schema = model.model_json_schema()

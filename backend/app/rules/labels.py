@@ -71,6 +71,11 @@ SCRIPT = {
         "hi": "मेरी GPS लोकेशन {lat}, {lng} है।",
         "pa": "ਮੇਰੀ GPS ਲੋਕੇਸ਼ਨ {lat}, {lng} ਹੈ।",
     },
+    "near": {
+        "en": "Near {place}.",
+        "hi": "{place} के पास।",
+        "pa": "{place} ਦੇ ਨੇੜੇ।",
+    },
     "caller_reports": {"en": "Caller reports: ", "hi": "कॉलर के अनुसार: ", "pa": "ਕਾਲਰ ਅਨੁਸਾਰ: "},
 }
 

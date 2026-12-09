@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
+from app.gemini import guard
 from app.gemini.client import LLM, get_llm
 from app.gemini.samples import get_sample
 from app.gemini.tasks import transcribe
@@ -21,6 +22,7 @@ from app.schemas import (
 from app.security import (
     MAX_AUDIO_BYTES,
     MAX_IMAGE_BYTES,
+    client_ip,
     limiter,
     sanitize_image,
     validate_audio,
@@ -71,6 +73,7 @@ async def transcribe_audio(
     audio: Annotated[UploadFile, File()],
     llm: LLM = Depends(get_llm),
 ) -> Transcript:
+    guard.bind_client(client_ip(request))  # per-client Gemini allowance (hashed)
     data = validate_audio(await _read_limited(audio, MAX_AUDIO_BYTES))
     result = await transcribe(llm, data)
     if result.value is None:
@@ -93,6 +96,7 @@ async def analyze(
     llm: LLM = Depends(get_llm),
     repo: Repo = Depends(get_repo),
 ) -> AnalyzeResponse:
+    guard.bind_client(client_ip(request))  # per-client Gemini allowance (hashed)
     # With a sample_id the server's canonical sample text is used and `text` is ignored.
     sample = get_sample(sample_id, "witness") if sample_id else None
     clean = sample.text if sample else validate_text(text)

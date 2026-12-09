@@ -18,7 +18,14 @@ from typing import TypeVar
 
 import structlog
 
-from app.repo.base import PURGE_EVERY_S, ChainNotFound, iso_utc, now_utc, usage_cutoff_day
+from app.repo.base import (
+    PURGE_EVERY_S,
+    ChainConflict,
+    ChainNotFound,
+    iso_utc,
+    now_utc,
+    usage_cutoff_day,
+)
 from app.schemas import AlertChain, CapMessage, StoredCard
 
 log = structlog.get_logger()
@@ -55,6 +62,13 @@ def _open(path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _is_ephemeral(path: Path) -> bool:
+    """True for a file under the temp directory or /tmp (lost when the container restarts)."""
+    resolved = path.resolve()
+    roots = {Path(tempfile.gettempdir()).resolve(), Path("/tmp").resolve()}  # noqa: S108
+    return any(resolved == tmp or tmp in resolved.parents for tmp in roots)
+
+
 class SqliteRepo:
     def __init__(self, path: Path) -> None:
         try:
@@ -67,6 +81,11 @@ class SqliteRepo:
             log.warning("db_path_fallback", error_type=type(exc).__name__)
             conn = _open(fallback)
             self.path = fallback
+        # A database in a temp directory is wiped by a restart (Render free, Railway with no
+        # volume): the daily Gemini count then restarts at 0 while Google's quota does not.
+        self.usage_persistent = not _is_ephemeral(self.path)
+        if not self.usage_persistent:
+            log.warning("usage_not_persistent")
         self._conn = conn
         self._lock = threading.Lock()
         self._last_purge = time.monotonic()
@@ -111,7 +130,9 @@ class SqliteRepo:
 
         await self._run(q)
 
-    async def append_message(self, chain_id: str, msg: CapMessage) -> AlertChain:
+    async def append_message(
+        self, chain_id: str, msg: CapMessage, expected_count: int | None = None
+    ) -> AlertChain:
         def q(c: sqlite3.Connection) -> AlertChain:
             c.execute("BEGIN IMMEDIATE")
             try:
@@ -121,6 +142,10 @@ class SqliteRepo:
                 if row is None:
                     raise ChainNotFound(chain_id)
                 chain = AlertChain.model_validate_json(row[0])
+                # Checked inside BEGIN IMMEDIATE: two console actions built from the same
+                # version cannot both land (the second would duplicate an identifier).
+                if expected_count is not None and len(chain.messages) != expected_count:
+                    raise ChainConflict(chain_id)
                 updated = chain.model_copy(update={"messages": [*chain.messages, msg]})
                 c.execute(
                     "UPDATE chains SET data = ? WHERE chain_id = ?",
@@ -163,6 +188,19 @@ class SqliteRepo:
 
         data = await self._run(q)
         return None if data is None else StoredCard.model_validate_json(data)
+
+    async def chain_in_use(self, chain_id: str, now: datetime) -> bool:
+        moment = iso_utc(now)
+
+        def q(c: sqlite3.Connection) -> bool:
+            row = c.execute(
+                "SELECT 1 FROM cards WHERE expires_at > ? "
+                "AND json_extract(data, '$.check.chain_id') = ? LIMIT 1",
+                (moment, chain_id),
+            ).fetchone()
+            return row is not None
+
+        return await self._run(q)
 
     # ------------------------------------------------------------------ gemini usage
 

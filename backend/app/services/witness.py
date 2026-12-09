@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from app.config import get_settings
 from app.domain.cards import new_card_id
 from app.gemini.client import LLM
-from app.gemini.samples import Sample, witness_fixture
+from app.gemini.samples import Sample, busy_fallback, witness_fixture, witness_recorded
 from app.gemini.tasks import analyze_image, extract_incident
 from app.repo import Repo, now_utc
 from app.rules.card import build_incident_card, by_field, clarifying_question
@@ -93,6 +93,7 @@ async def analyze(
         _given(fixture) if fixture else extract_incident(llm, text),
         analyze_image(llm, image) if image else _given(None),
     )
+    ex_out = busy_fallback(ex_out, sample, witness_recorded)
     ex = ex_out.value
     img = img_out.value if img_out else None
     warnings: list[str] = []
