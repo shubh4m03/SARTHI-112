@@ -20,11 +20,11 @@
 | Mode | What runs | Accuracy | p50 | p95 |
 |---|---|---|---|---|
 | Offline (CI) | Gold extraction, then the real grounding, matching, derive_status and risk_policy | **26 / 26 (100%)** | 1.8 ms | 3.0 ms |
-| Live | Gemini on Vertex AI, then the same pipeline | Run after deploy: `python -m bench.run_benchmark --live` | n/a | n/a |
+| Live | Gemini API, then the same pipeline | Run after deploy: `python -m bench.run_benchmark --live` | n/a | n/a |
 
 Offline mode isolates the deterministic layer, the part that decides what people are told. It runs in CI (`tests/test_benchmark.py`), so a regression in the rules fails the build.
 
-Live mode measures Gemini's extraction plus the rules end to end. It needs Vertex AI credentials (`GOOGLE_CLOUD_PROJECT` plus ADC).
+Live mode measures Gemini's extraction plus the rules end to end. It needs `GEMINI_API_KEY` in the environment.
 
 During development, case c25 found a real safety bug. A related-hazard match against a cancelled alert told the user to stand down. The fix: only an exact hazard match can stand a user down (`domain/cards.py`).
 

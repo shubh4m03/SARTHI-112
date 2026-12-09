@@ -1,6 +1,7 @@
-import { Check as CheckIcon, Circle, Loader, MapPin } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { StepList } from '@/components/Motion'
 import { Button } from '@/components/ui/button'
 import { ApiError, checkMessage } from '@/lib/api'
 import { useI18n, type StringKey } from '@/lib/i18n'
@@ -24,24 +25,12 @@ const STEPS: StringKey[] = ['stepUnderstand', 'stepChecking', 'stepDeciding']
 export function ProgressSteps({ active }: { active: number }) {
   const { t } = useI18n()
   return (
-    <ol aria-live="polite" className="grid gap-3" data-testid="progress-steps">
-      {STEPS.map((key, i) => {
-        const state = i < active ? 'stepDone' : i === active ? 'stepNow' : 'stepWait'
-        return (
-          <li key={key} className="flex items-center gap-3 text-lg">
-            {i < active ? (
-              <CheckIcon aria-hidden="true" className="size-6 text-st-verified" />
-            ) : i === active ? (
-              <Loader aria-hidden="true" className="size-6 animate-spin text-seal motion-reduce:animate-none" />
-            ) : (
-              <Circle aria-hidden="true" className="size-6 text-st-missing" />
-            )}
-            <span className={i === active ? 'font-semibold' : ''}>{t(key)}</span>
-            <span className="sr-only">({t(state)})</span>
-          </li>
-        )
-      })}
-    </ol>
+    <StepList
+      testId="progress-steps"
+      active={active}
+      labels={STEPS.map((k) => t(k))}
+      stateText={{ done: t('stepDone'), now: t('stepNow'), wait: t('stepWait') }}
+    />
   )
 }
 

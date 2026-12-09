@@ -1,12 +1,15 @@
 import { Copy, QrCode, Share2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { EvidenceGraph } from '@/components/EvidenceGraph'
 import { WitnessCardSection } from '@/components/Incident'
 import { Seal, StatusBadge, VerdictStamp } from '@/components/Status'
 import { Button } from '@/components/ui/button'
 import type { CardView, OfficialView } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 import { useLiveCard } from '@/lib/useLiveCard'
+import { useReducedMotion } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 
 const QrBlock = lazy(() => import('@/components/QrBlock'))
 
@@ -29,9 +32,55 @@ function MatchReason({ code }: { code: string }) {
   )
 }
 
-function Official({ o }: { o: OfficialView }) {
+function History({ o }: { o: OfficialView }) {
   const { t, tk } = useI18n()
   const date = useDate()
+  // The list is the record and the default. The graph is a decorative companion: always beside
+  // the list on wide screens, opt-in on narrow ones, and the list never hides.
+  const [view, setView] = useState<'list' | 'graph'>('list')
+  return (
+    <section aria-labelledby="history-h" className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="history-h" className="font-serif text-lg font-semibold">
+          {t('history')}
+        </h3>
+        <fieldset className="flex gap-1 lg:hidden">
+          <legend className="sr-only">{t('historyView')}</legend>
+          {(['list', 'graph'] as const).map((v) => (
+            <Button key={v} variant={view === v ? 'primary' : 'outline'} aria-pressed={view === v} onClick={() => setView(v)}>
+              {v === 'list' ? t('viewList') : t('viewGraph')}
+            </Button>
+          ))}
+        </fieldset>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
+        <ol className="grid gap-2 border-l-2 border-line pl-4" data-testid="history">
+          {o.history.map((h) => (
+            <li key={h.identifier} className={h.valid ? '' : 'text-ink-soft line-through'}>
+              <span className="font-semibold">{tk(`msg_${h.msg_type}`, h.msg_type)}</span>
+              {' · '}
+              <time dateTime={h.sent}>{date(h.sent)}</time>
+              <br />
+              <span lang="en">{h.headline}</span>
+              {!h.valid && <span className="sr-only"> ({t('invalidMsg')})</span>}
+            </li>
+          ))}
+        </ol>
+        <div data-view={view} className={cn('lg:block', view === 'graph' ? 'block' : 'hidden')}>
+          <EvidenceGraph history={o.history} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Official({ o }: { o: OfficialView }) {
+  const { t } = useI18n()
+  const date = useDate()
+  const reduced = useReducedMotion()
+  const [firstHeadline] = useState(o.headline)
+  // A replaced headline slides in (keyed, so each new text remounts). The first one never moves.
+  const swapped = !reduced && o.headline !== firstHeadline
   return (
     <section aria-labelledby="official-h" className="grid gap-3">
       <h2 id="official-h" className="font-serif text-xl font-semibold">
@@ -43,7 +92,12 @@ function Official({ o }: { o: OfficialView }) {
         </p>
       )}
       {/* Official words are published in English: mark them so screen readers use an English voice. */}
-      <p lang="en" className="font-serif text-2xl font-semibold leading-snug">
+      <p
+        key={o.headline}
+        lang="en"
+        data-testid="official-headline"
+        className={cn('font-serif text-2xl font-semibold leading-snug', swapped && 'headline-swap')}
+      >
         {o.headline}
       </p>
       {o.description && (
@@ -71,23 +125,7 @@ function Official({ o }: { o: OfficialView }) {
         <dt className="font-semibold">{t('expires')}</dt>
         <dd>{date(o.expires)}</dd>
       </dl>
-      <section aria-labelledby="history-h" className="grid gap-2">
-        <h3 id="history-h" className="font-serif text-lg font-semibold">
-          {t('history')}
-        </h3>
-        <ol className="grid gap-2 border-l-2 border-line pl-4" data-testid="history">
-          {o.history.map((h) => (
-            <li key={h.identifier} className={h.valid ? '' : 'text-ink-soft line-through'}>
-              <span className="font-semibold">{tk(`msg_${h.msg_type}`, h.msg_type)}</span>
-              {' · '}
-              <time dateTime={h.sent}>{date(h.sent)}</time>
-              <br />
-              <span lang="en">{h.headline}</span>
-              {!h.valid && <span className="sr-only"> ({t('invalidMsg')})</span>}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <History o={o} />
     </section>
   )
 }
@@ -150,13 +188,22 @@ function Share({ card }: { card: CardView }) {
 export function CardBody({ card, changedAt }: { card: CardView; changedAt: number | null }) {
   const { t, tk } = useI18n()
   const cancelled = card.verdict === 'OFFICIAL_CANCELLED'
+  const reduced = useReducedMotion()
+  // Revocation moment: when polling sees the authority change the alert, the stamp slams in
+  // (250 ms, once per authority version). Only the stamp moves; Call 112 never animates.
+  const slam = changedAt !== null && !reduced
+  const stampKey = `${card.verdict}-${card.official?.version ?? 0}`
   return (
     <article className="certificate relative grid gap-6 overflow-hidden rounded-[var(--radius-card)] p-5 sm:p-8">
       {cancelled && (
         <div
+          key={stampKey}
           aria-hidden="true"
           data-testid="cancelled-overlay"
-          className="pointer-events-none absolute right-2 top-24 -rotate-12 rounded-lg border-4 border-double border-st-cancelled px-4 py-1 font-serif text-4xl font-black uppercase tracking-widest text-st-cancelled opacity-80 sm:text-5xl"
+          className={cn(
+            'pointer-events-none absolute right-2 top-24 -rotate-12 rounded-lg border-4 border-double border-st-cancelled px-4 py-1 font-serif text-4xl font-black uppercase tracking-widest text-st-cancelled opacity-80 sm:text-5xl',
+            slam && 'stamp-slam',
+          )}
         >
           {tk('verdict_OFFICIAL_CANCELLED')}
         </div>
@@ -178,7 +225,9 @@ export function CardBody({ card, changedAt }: { card: CardView; changedAt: numbe
         </p>
       )}
 
-      {card.verdict && <VerdictStamp verdict={card.verdict} className="justify-self-start" />}
+      {card.verdict && (
+        <VerdictStamp key={stampKey} verdict={card.verdict} className={cn('justify-self-start', slam && 'stamp-slam')} />
+      )}
 
       {card.risk && (
         <section aria-labelledby="todo-h" className="grid gap-2 rounded-xl border-2 border-ink bg-surface p-4">

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { EvidencePanel } from '@/components/EvidencePanel'
 import { FieldRows, FirstAidCard, PriorityChip, ScriptPanel, Warnings } from '@/components/Incident'
 import { Call112 } from '@/components/Layout'
+import { StepList, VoiceBars } from '@/components/Motion'
 import { Button } from '@/components/ui/button'
 import { ApiError, witnessApi, type AnalyzeResponse, type IncidentCard, type VerificationCheck } from '@/lib/api'
 import { compressImage, readCaptureTime } from '@/lib/image'
@@ -115,21 +116,12 @@ function Progress({ active }: { active: number }) {
   const { w } = useW()
   const steps: WKey[] = ['stepUnderstand', 'stepEvidence', 'stepPrepare']
   return (
-    <ol aria-live="polite" data-testid="witness-progress" className="grid gap-2">
-      {steps.map((s, i) => {
-        const state = i < active ? 'stepDone' : i === active ? 'stepNow' : 'stepWait'
-        return (
-          <li key={s} className={cn('flex items-center gap-3 text-lg', i > active && 'text-ink-soft')}>
-            <span aria-hidden="true" className="w-6 text-center">
-              {i < active ? '✓' : i === active ? '→' : '○'}
-            </span>
-            <span>
-              {w(s)} <span className="sr-only">({w(state)})</span>
-            </span>
-          </li>
-        )
-      })}
-    </ol>
+    <StepList
+      testId="witness-progress"
+      active={active}
+      labels={steps.map((s) => w(s))}
+      stateText={{ done: w('stepDone'), now: w('stepNow'), wait: w('stepWait') }}
+    />
   )
 }
 
@@ -521,7 +513,8 @@ export default function Witness() {
             {recorder.recording ? w('stopRecord') : w('record')}
           </Button>
           {recorder.recording && (
-            <p className="font-mono text-lg tabular-nums">
+            <p className="inline-flex items-center gap-2 font-mono text-lg tabular-nums">
+              <VoiceBars />
               {w('recording')} <span role="timer">{formatElapsed(recorder.seconds * 1000)}</span> / 01:00
             </p>
           )}

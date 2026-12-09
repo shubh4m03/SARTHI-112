@@ -2,7 +2,7 @@
 
 from app.domain.geo import haversine_m
 from app.schemas import GeoPoint, GroundedStr, Source, Status, VerificationCheck
-from app.services.maps import geocode
+from app.services.maps import geocode, maps_enabled
 from app.verify.grounding import is_grounded
 
 VERIFIED_M = 500
@@ -43,6 +43,17 @@ async def verify_location(
     if gps is None:
         return (
             check(Status.UNCONFIRMED, "Share your location to confirm this place.", ["text"]),
+            warnings,
+        )
+    if not maps_enabled():
+        # GPS-only mode (no Maps key): the phone's fix is the verified location; the spoken
+        # place is kept as the caller's words.
+        return (
+            check(
+                Status.VERIFIED,
+                "Location from your phone's GPS. The place you named was not checked on a map.",
+                ["gps"],
+            ),
             warnings,
         )
     point = await geocode(place, gps)

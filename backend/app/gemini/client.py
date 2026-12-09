@@ -1,4 +1,4 @@
-"""Gemini on Vertex AI (ADC in Cloud Run; API key only as a local-dev fallback).
+"""Gemini via the Developer API (key from Secret Manager), or Vertex AI via ADC if no key.
 
 Timeout 20 s, one retry on 429/5xx with jitter, temperature 0.2, minimal thinking.
 Never logs prompts or outputs: only timings, token counts and status.
@@ -40,9 +40,10 @@ class GeminiClient:
     def __init__(self) -> None:
         s = get_settings()
         self.model = s.gemini_model
-        if s.gemini_api_key and not s.google_cloud_project:
+        if s.gemini_api_key:
+            # Gemini Developer API. The key comes from Secret Manager (`gemini-api-key`).
             self._client = genai.Client(api_key=s.gemini_api_key.get_secret_value())
-        else:
+        else:  # Vertex AI through ADC, if a deployment prefers it
             self._client = genai.Client(
                 vertexai=True, project=s.google_cloud_project, location=s.google_cloud_location
             )

@@ -36,7 +36,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         except Exception as exc:  # never block startup on the demo seed
             log.error("registry_seed_failed", error_type=type(exc).__name__)
     check = None
-    if get_settings().google_cloud_project:
+    settings = get_settings()
+    if settings.gemini_api_key or settings.google_cloud_project:
         # Verify the configured Gemini model exists, without delaying startup or health checks.
         check = asyncio.create_task(GeminiClient().check_model())
     yield

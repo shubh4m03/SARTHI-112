@@ -36,7 +36,7 @@ flowchart LR
   CR --> V[Gemini: vision, image only]
   X --> G[Grounding: quote must be in the user's words]
   V --> XM[Cross-modal checks]
-  G --> L[Location: Geocoding + haversine]
+  G --> L[Location: phone GPS; Geocoding optional]
   G --> M[Registry match: CAP alert chains]
   M --> D[derive_status: ACTIVE / UPDATED / CANCELLED / EXPIRED]
   L & XM & D --> R[Rules: risk_policy, priority, script templates, first aid]
@@ -47,8 +47,8 @@ flowchart LR
   FS --> D
 ```
 
-1. **Gemini understands.** Gemini on Vertex AI only *perceives*: it transcribes, and it extracts structured evidence with a verbatim quote for every value. Vision is a **separate call that never sees the user's words**, so its agreement counts as a second source. Output is schema-validated (Pydantic), retried once, then **fails closed**.
-2. **Evidence verifies.** Deterministic checks with no LLM: quote grounding (works in Devanagari and Gurmukhi), Geocoding distance versus GPS, words versus photo, photo recency and provenance, prompt injection, and the official CAP alert chain.
+1. **Gemini understands.** Gemini (Developer API) only *perceives*: it transcribes, and it extracts structured evidence with a verbatim quote for every value. Vision is a **separate call that never sees the user's words**, so its agreement counts as a second source. Output is schema-validated (Pydantic), retried once, then **fails closed**.
+2. **Evidence verifies.** Deterministic checks with no LLM: quote grounding (works in Devanagari and Gurmukhi), phone GPS (plus Geocoding distance when a Maps key is configured), words versus photo, photo recency and provenance, prompt injection, and the official CAP alert chain.
 3. **Rules decide.** `risk_policy`, `priority`, operator-script templates and first aid are plain code and data. Unverified facts are prefixed "Caller reports". Conflicts are left out.
 4. **Humans act.** The user edits the transcript, answers one clarifying question, and calls 112.
 
@@ -56,7 +56,7 @@ flowchart LR
 
 | Status | Badge | Produced when |
 |---|---|---|
-| VERIFIED | ✓ Verified | Independent evidence agrees: the official alert registry, GPS, Geocoding within 500 m |
+| VERIFIED | ✓ Verified | Independent evidence agrees: the official alert registry, phone GPS (Geocoding within 500 m when enabled) |
 | CORROBORATED | ◎ Corroborated | Two of the user's own sources agree: words + photo, or a place within 2 km of GPS |
 | USER_CONFIRMED | 👤 You confirmed | The user answered Yes to the clarifying question, or corrected the value |
 | UNCONFIRMED | ? Unconfirmed | One source only ("Caller reports"), or not found in the user's words (then excluded) |
@@ -74,7 +74,7 @@ A CAP alert is a **chain**: `Alert → Update* → Cancel?`, linked by `referenc
 | Criterion | How SARTHI-112 meets it | Evidence |
 |---|---|---|
 | **Problem-statement alignment** | Unstructured input (voice, text, image, live location) becomes structured output (incident card, checklist, official-alert verdict, operator script). It is verified before any action is suggested, and deployed on Cloud Run. | [Requirement mapping](#requirement-mapping) |
-| **Use of Google services** | Gemini on Vertex AI (transcribe, extract, vision), Cloud Run, Firestore with TTL, Secret Manager, Maps Geocoding, Cloud Build, Artifact Registry, Cloud Logging | [Google services](#google-services) |
+| **Use of Google services** | Gemini API (transcribe, extract, vision), Cloud Run, Firestore with TTL, Secret Manager, Cloud Build, Artifact Registry, Cloud Logging | [Google services](#google-services) |
 | **Security** | Strict CSP and HSTS, magic-byte upload checks plus re-encoding, in-memory processing, per-IP rate limits, HMAC-signed state, hashed share ids, per-secret IAM, no keys in the repo (gitleaks), prompt-injection isolation | [SECURITY.md](SECURITY.md) |
 | **Testing** | 120+ backend tests (97% coverage, CI floor 80%), frontend vitest + axe suites, 25-case benchmark in CI, live revocation integration test | `backend/tests`, `frontend/src/test`, [BENCHMARK.md](BENCHMARK.md) |
 | **Accessibility** | Zero axe violations on every page, skip link, landmarks, labels, `aria-live` progress, focus management, ≥ 48 px targets (Call 112 ≥ 56 px), AA contrast in light and dark mode, 125% large text, `lang` on mixed-language text, reduced motion, works at 320 px | [ACCESSIBILITY.md](ACCESSIBILITY.md) |
@@ -95,11 +95,11 @@ A CAP alert is a **chain**: `Alert → Update* → Cancel?`, linked by `referenc
 
 | Service | Why |
 |---|---|
-| **Gemini on Vertex AI** (`google-genai`, ADC) | Verbatim multilingual transcription, grounded claim extraction, independent scene vision. No API key in production |
+| **Gemini API** (`google-genai`, `gemini-2.5-flash`) | Verbatim multilingual transcription, grounded claim extraction, independent scene vision. The key lives in Secret Manager and is mounted with `--set-secrets`; it never reaches code, commits or the browser |
 | **Cloud Run** | One service: FastAPI API plus the built React app, scale to zero, max 5 instances |
 | **Firestore (Native)** | Alert chains (transactional appends for UPDATE/CANCEL) and shared cards. TTL on `expireAt` |
-| **Secret Manager** | HMAC key, console token and Maps key, each with its own IAM binding |
-| **Maps Geocoding API** | Checks the spoken place against phone GPS, server-side only |
+| **Secret Manager** | `gemini-api-key`, `card-hmac-key`, `console-admin-token`, each with its own IAM binding |
+| *Maps Geocoding API (optional, off)* | Not deployed. Location is GPS-only: VERIFIED by phone GPS, the spoken place stays UNCONFIRMED. Setting `MAPS_API_KEY` re-enables the server-side distance check |
 | **Cloud Build + Artifact Registry** | `gcloud run deploy --source .` builds the multi-stage Dockerfile |
 | **Cloud Logging** | Structured JSON logs with latency and token counts, no user content |
 

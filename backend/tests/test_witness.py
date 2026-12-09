@@ -490,3 +490,11 @@ def test_type_no_answer_keeps_photo_as_hint(client, llm):
     t = fields(r.json()["card"])["incident_type"]
     assert t["status"] == "UNCONFIRMED" and t["sources"] == ["image"]
     assert r.json()["card"]["operator_script"]["en"].startswith("Emergency: emergency")
+
+
+def test_gps_only_mode_without_maps_key(client, llm):
+    """No Maps key: GPS is the verified location, the spoken place stays the caller's words."""
+    loc = fields(analyze(client, **LPU).json()["card"])["location"]
+    assert loc["status"] == "VERIFIED"
+    assert loc["sources"] == ["gps"]
+    assert "not checked on a map" in loc["reason"]

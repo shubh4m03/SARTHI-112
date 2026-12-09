@@ -11,10 +11,15 @@ GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json"
 BIAS_DEG = 0.25  # ~25 km box around the GPS fix
 
 
+def maps_enabled() -> bool:
+    key = get_settings().maps_api_key
+    return key is not None and key.get_secret_value() not in ("", "unset")
+
+
 async def geocode(place: str, near: GeoPoint | None) -> GeoPoint | None:
     """Geocode a spoken place, biased to the user's GPS and to India. None on any miss."""
     key = get_settings().maps_api_key
-    if key is None or key.get_secret_value() in ("", "unset"):
+    if key is None or not maps_enabled():
         return None
     params = {"address": place, "region": "in", "key": key.get_secret_value()}
     if near is not None:

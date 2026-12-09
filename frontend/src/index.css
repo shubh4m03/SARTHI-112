@@ -96,6 +96,132 @@ select {
     0 12px 32px -12px rgb(20 33 61 / 0.25);
 }
 
+/* ---------- Motion (components also drop these classes under reduced motion: useReducedMotion) ---------- */
+
+/* Check mark draw: elements carry pathLength=1. --d sets a start delay. */
+.draw-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-stroke 380ms ease-out var(--d, 0ms) forwards;
+}
+.draw-stroke.draw-later {
+  animation-delay: calc(var(--d, 0ms) + 220ms);
+}
+@keyframes draw-stroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* The "checking" step: a quarter arc turning. */
+.step-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: step-spin 1s linear infinite;
+}
+@keyframes step-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Revocation stamp: slams in once, 250 ms. The `to` frame is the element's own style. */
+.stamp-slam {
+  animation: stamp-slam 250ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+@keyframes stamp-slam {
+  from {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+}
+
+/* Replacement headline slides in from below. */
+.headline-swap {
+  animation: headline-swap 320ms ease-out both;
+}
+@keyframes headline-swap {
+  from {
+    transform: translateY(0.6rem);
+    opacity: 0;
+  }
+}
+
+/* Evidence graph: the edge draws, a pulse travels it, then the new node appears. */
+.graph-edge-in {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-stroke 500ms ease-out forwards;
+}
+.graph-pulse {
+  opacity: 0;
+  animation: graph-pulse 700ms ease-in-out forwards;
+}
+@keyframes graph-pulse {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(var(--len));
+    opacity: 0;
+  }
+}
+.graph-node-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: graph-node-in 300ms ease-out 550ms both;
+}
+@keyframes graph-node-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* Home hero: fragments drift from scattered positions into the certificate rows. */
+.chip-drift {
+  animation: chip-drift 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes chip-drift {
+  from {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+.hero-fade {
+  animation: hero-fade 500ms ease-out both;
+}
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Recording level bars (decorative). */
+.voice-bar {
+  transform-origin: bottom;
+  animation: voice-bar 900ms ease-in-out infinite alternate;
+}
+@keyframes voice-bar {
+  from {
+    transform: scaleY(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-stroke,
+  .graph-edge-in {
+    stroke-dashoffset: 0;
+  }
+  .graph-pulse {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
