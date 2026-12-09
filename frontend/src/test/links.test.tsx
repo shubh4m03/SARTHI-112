@@ -40,6 +40,7 @@ describe('internal links never point at a missing page', () => {
     )
     expect(hrefs.length).toBeGreaterThan(3)
     expect(hrefs.filter((h) => !resolves(h))).toEqual([])
+    expect(hrefs.filter((h) => h.startsWith('/console'))).toEqual([])
   })
 
   it('shows the demo link on Home and /demo resolves to its page', async () => {
@@ -57,5 +58,13 @@ describe('internal links never point at a missing page', () => {
     const hrefs = internalHrefs(Array.from(html.matchAll(/href="([^"]+)"/g), (m) => m[1]))
       .filter((h) => !/\.(css|png|svg|ico|webmanifest|json|js)$/.test(h))
     expect(hrefs.filter((h) => !resolves(h))).toEqual([])
+    expect(hrefs.filter((h) => h.startsWith('/console'))).toEqual([])
+  })
+
+  it('no citizen page or static shell links to the authority desk', () => {
+    for (const file of ['index.html', 'offline.html', 'public/sitemap.xml']) {
+      expect(readFileSync(resolve(process.cwd(), file), 'utf-8')).not.toMatch(/\/console/)
+    }
+    expect(readFileSync(resolve(process.cwd(), 'public/robots.txt'), 'utf-8')).toMatch(/^Disallow: \/console$/m)
   })
 })

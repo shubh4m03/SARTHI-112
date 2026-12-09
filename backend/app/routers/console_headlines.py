@@ -9,6 +9,7 @@ from app.domain.registry import derive_status
 from app.headlines.feed import to_console_view, to_view
 from app.headlines.models import (
     DEMO_AUTHORITY,
+    TITLE_MAX,
     ApproveRequest,
     ConsoleHeadlineView,
     CreateRequest,
@@ -24,6 +25,17 @@ from app.routers.headlines import views_for
 from app.security import require_console
 
 router = APIRouter(prefix="/console", dependencies=[Depends(require_console)])
+SIMULATED_PREFIX = "SIMULATED: "
+
+
+def simulated_title(title: str) -> str:
+    """Every desk-published title starts with "SIMULATED: " (added once, never removable)."""
+    rest = title.strip()
+    if rest.upper().startswith("SIMULATED:"):
+        rest = rest[len("SIMULATED:") :].strip()
+    if not rest:
+        raise HTTPException(status_code=422, detail="Invalid request.")
+    return (SIMULATED_PREFIX + rest)[:TITLE_MAX].rstrip()
 
 
 async def _log(repo: Repo, action: str, headline_id: str) -> None:
@@ -107,7 +119,7 @@ async def create(body: CreateRequest, repo: Repo = Depends(get_repo)) -> Headlin
     h = Headline(
         id=secrets.token_urlsafe(12),
         kind=HeadlineKind.OFFICIAL,
-        title=body.title,
+        title=simulated_title(body.title),
         summary=body.summary,
         locality_text=body.locality_text,
         incident_type=body.incident_type,

@@ -32,7 +32,12 @@ from app.routers import (
     health,
     witness,
 )
-from app.security import SecurityHeadersMiddleware, limiter
+from app.security import (
+    SecurityHeadersMiddleware,
+    check_console_token,
+    is_console_path,
+    limiter,
+)
 
 log = structlog.get_logger()
 REQUEST_ID = re.compile(r"[A-Za-z0-9-]{1,64}")
@@ -128,7 +133,10 @@ def create_app() -> FastAPI:
         app.include_router(router, prefix="/api")
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE"])
-    async def api_not_found(rest: str) -> JSONResponse:
+    async def api_not_found(request: Request, rest: str) -> JSONResponse:
+        if is_console_path(request.url.path):
+            # Unknown console paths are gated too: no probing what exists without the token.
+            check_console_token(request, request.headers.get("authorization", ""))
         return JSONResponse({"detail": "Not found."}, status_code=404)
 
     _mount_spa(app, settings.static_dir)

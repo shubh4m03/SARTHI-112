@@ -8,6 +8,7 @@ import CardPage, { CardBody } from '@/pages/CardPage'
 import Check from '@/pages/Check'
 import Console from '@/pages/Console'
 import { render } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { cancelledCard, jsonResponse, makeCard } from './fixtures'
 import { renderPage } from './render'
 
@@ -247,35 +248,85 @@ describe('Status badges', () => {
   })
 })
 
+function renderConsole() {
+  const router = createMemoryRouter([{ path: '/console', element: <Console /> }], { initialEntries: ['/console'] })
+  return render(
+    <I18nProvider>
+      <RouterProvider router={router} />
+    </I18nProvider>,
+  )
+}
+
 describe('Console page', () => {
-  it('shows Call 112, token field and no axe violations', async () => {
-    const { container } = renderPage(<Console />, '/console', '/console')
-    expectCall112()
+  it('renders only the authority sign-in and fetches nothing before whoami', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const { container } = renderConsole()
+    expect(screen.getByRole('heading', { name: 'Authority sign-in' })).toBeInTheDocument()
     expect(screen.getByLabelText('Console token')).toHaveAttribute('type', 'password')
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.queryByText(/Authority Desk/)).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('lists chains and issues a cancel with confirm step', async () => {
+  it('rejects a wrong token after calling only whoami', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ detail: 'Unauthorized.' }, { status: 401 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    renderConsole()
+    await user.type(screen.getByLabelText('Console token'), 'bad')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Token not accepted.')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([u]) => u)).toEqual(['/api/console/whoami'])
+    expect(screen.queryByText(/Authority Desk/)).toBeNull()
+  })
+
+  it('signs in via whoami, keeps the token out of storage, lists chains and cancels', async () => {
     const chain = makeCard().official!
     const fetchMock = vi
       .fn()
+      .mockResolvedValueOnce(jsonResponse({ ok: true }))
       .mockResolvedValueOnce(jsonResponse([chain]))
       .mockResolvedValueOnce(jsonResponse({ ...chain, state: 'CANCELLED' }))
       .mockResolvedValueOnce(jsonResponse([{ ...chain, state: 'CANCELLED', version: 2 }]))
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    const { container } = renderPage(<Console />, '/console', '/console')
+    const { container } = renderConsole()
     await user.type(screen.getByLabelText('Console token'), 'tok')
-    await user.click(screen.getByRole('button', { name: 'Open console' }))
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText(chain.headline)).toBeInTheDocument()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/console/whoami')
     expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer tok' })
-    expect(sessionStorage.getItem('consoleToken')).toBe('tok')
+    expect(sessionStorage.length).toBe(0)
+    expect(Object.values({ ...localStorage })).not.toContain('tok')
+    expect(screen.getByText('SARTHI-112 · Authority Desk (SIMULATED)')).toBeInTheDocument()
+    expect(screen.getByText('SIMULATED AUTHORITY, demo only; production uses NDMA SACHET (CAP)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View public site ↗' })).toHaveAttribute('href', '/')
     expect(await axe(container)).toHaveNoViolations()
 
     await user.click(screen.getByRole('button', { name: 'Cancel this alert…' }))
     await user.click(screen.getByRole('button', { name: 'Confirm CANCEL' }))
     expect(await screen.findByText('Cancel issued for pb-flood-ludhiana.')).toBeInTheDocument()
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/console/chains/pb-flood-ludhiana/cancel')
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/console/chains/pb-flood-ludhiana/cancel')
     expect(await screen.findByText('CANCELLED')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(screen.getByRole('heading', { name: 'Authority sign-in' })).toBeInTheDocument()
+  })
+
+  it('signs out after 30 minutes idle', async () => {
+    const chain = makeCard().official!
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({ ok: true })).mockResolvedValue(jsonResponse([chain])))
+    const user = userEvent.setup()
+    renderConsole()
+    await user.type(screen.getByLabelText('Console token'), 'tok')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText(chain.headline)).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(30 * 60 * 1000 + 1)
+    })
+    expect(screen.getByRole('heading', { name: 'Authority sign-in' })).toBeInTheDocument()
   })
 })

@@ -352,11 +352,14 @@ def test_console_create_xss_verbatim_and_capped(client):
     )
     assert r.status_code == 200
     body = r.json()
-    assert body["title"] == title[:120] and body["title"].startswith(XSS)
+    assert body["title"] == ("SIMULATED: " + title)[:120]
+    assert body["title"].startswith("SIMULATED: " + XSS)
     assert len(body["summary"]) == 280 and len(body["locality_text"]) == 80
     assert body["kind"] == "OFFICIAL" and body["authority_label"] == "Demo DDMA (SIMULATED)"
     first = feed(client)["items"][0]
-    assert first["title"].startswith(XSS)  # JSON string; escaping is the client's job
+    assert first["title"].startswith(
+        "SIMULATED: " + XSS
+    )  # JSON string; escaping is the client's job
     assert (
         client.post(
             "/api/console/headlines",
