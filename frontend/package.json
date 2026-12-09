@@ -11,7 +11,8 @@
     "test": "vitest",
     "size": "node scripts/size-budget.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check": "npm run lint && npm run typecheck && vitest run && npm run build && npm run size"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-devanagari": "^5.3.2",

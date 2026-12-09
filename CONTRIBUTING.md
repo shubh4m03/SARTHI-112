@@ -24,6 +24,8 @@ See [`docs/architecture.md`](docs/architecture.md) for the module map and data f
 
 ## Checks (CI runs all of them)
 
+Run them all at once with `make check` from the repo root, or `npm run check` in `frontend/` for the frontend half. Or run them one by one:
+
 Backend, from `backend/`:
 
 ```bash
