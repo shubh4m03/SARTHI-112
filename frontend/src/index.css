@@ -426,3 +426,12 @@ select {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* In the SARTHI-112 Android app (see lib/inApp.ts) the native strip already carries Call 112:
+   hide only the web's bottom Call 112/Report bar and its footer spacer. Header Call 112 stays. */
+html[data-inapp='1'] .sticky-mobile-actions {
+  display: none;
+}
+html[data-inapp='1'] .mobile-bar-spacer {
+  padding-bottom: 1.5rem;
+}
