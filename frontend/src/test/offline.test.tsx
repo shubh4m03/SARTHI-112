@@ -328,7 +328,7 @@ describe('Mesh mode on /offline', () => {
     expect(dl).toHaveAttribute('rel', 'noopener')
     expect(within(block).getByTestId('mesh-sha')).toHaveTextContent(`SHA-256: ${SHA}`)
     expect(block).toHaveTextContent(
-      'SARTHI-112 Mesh is built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.',
+      'SARTHI-112 Mesh is built on an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.',
     )
     expect(await axe(container)).toHaveNoViolations()
   })

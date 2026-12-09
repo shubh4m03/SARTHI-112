@@ -441,7 +441,7 @@ describe('Seed headlines are honest', () => {
 
 const SHA = 'a'.repeat(32) + '0123456789abcdef'.repeat(2)
 const ATTRIBUTION =
-  'SARTHI-112 Mesh is built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.'
+  'SARTHI-112 Mesh is built on an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.'
 
 function stubConfig(body: unknown) {
   const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => body }))

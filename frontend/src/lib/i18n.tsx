@@ -210,7 +210,7 @@ const STRINGS = {
     meshLabels: "Android only · Experimental · unaudited",
     meshLine: "Get the SARTHI-112 Android app: works without internet over Bluetooth",
     meshLineLink: "Download APK",
-    meshAttribution: "SARTHI-112 Mesh is built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.",
+    meshAttribution: "SARTHI-112 Mesh is built on an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.",
   },
   hi: {
     call112: '112 पर कॉल करें',
@@ -414,7 +414,7 @@ const STRINGS = {
     meshLabels: "केवल Android · प्रायोगिक · ऑडिट नहीं हुआ",
     meshLine: "SARTHI-112 Android ऐप लें: बिना इंटरनेट ब्लूटूथ से काम करता है",
     meshLineLink: "APK डाउनलोड करें",
-    meshAttribution: "SARTHI-112 Mesh is built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.",
+    meshAttribution: "SARTHI-112 Mesh is built on an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.",
   },
   pa: {
     call112: '112 ਤੇ ਕਾਲ ਕਰੋ',
@@ -618,7 +618,7 @@ const STRINGS = {
     meshLabels: "ਸਿਰਫ਼ Android · ਪ੍ਰਯੋਗਾਤਮਕ · ਆਡਿਟ ਨਹੀਂ ਹੋਇਆ",
     meshLine: "SARTHI-112 Android ਐਪ ਲਓ: ਬਿਨਾਂ ਇੰਟਰਨੈੱਟ ਬਲੂਟੁੱਥ ਰਾਹੀਂ ਚੱਲਦੀ ਹੈ",
     meshLineLink: "APK ਡਾਊਨਲੋਡ ਕਰੋ",
-    meshAttribution: "SARTHI-112 Mesh is built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.",
+    meshAttribution: "SARTHI-112 Mesh is built on an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.",
   },
 } as const
 

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { EditionLine } from './EditionLine'
+import { LogoMark } from './LogoMark'
 
 export type MastheadProps = {
   /** full: the Home broadsheet masthead. compact: one line for every other page. Default full. */
@@ -20,6 +21,7 @@ function Title({ to, className }: { to: string; className: string }) {
   const { t } = useI18n()
   return (
     <Link to={to} data-testid="masthead" className={cn('font-serif font-normal text-ink no-underline', className)}>
+      <LogoMark className="mr-[0.18em] align-[-0.12em]" />
       SARTHI-112 <em className="italic">{t('mastTitle').replace(' ', ' ')}</em>
     </Link>
   )

@@ -22,7 +22,7 @@ function useApk(apk: AndroidApk | null | undefined): AndroidApk | null {
 /**
  * "No internet? Mesh mode" from the reference: light-blue panel, 2px ink border, a hard 4px offset in
  * the corroborated blue, steps that are true today, the APK download, its labels, the full SHA-256 and
- * the protestchat attribution. Renders nothing unless an APK is configured: no dead download links.
+ * the open-source mesh attribution. Renders nothing unless an APK is configured: no dead download links.
  */
 export function MeshBlock({ apk, headingLevel = 3, className }: MeshBlockProps) {
   const { t } = useI18n()

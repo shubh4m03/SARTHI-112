@@ -25,7 +25,7 @@ MESH_STEPS = (
 )
 MESH_LABELS = "Android only · Experimental · unaudited"
 MESH_ATTRIBUTION = (
-    "SARTHI-112 Mesh is built on protestchat, an open-source BLE mesh messenger (MIT licence), "
+    "SARTHI-112 Mesh is built on an open-source BLE mesh messenger (MIT licence), "
     "extended during this hackathon to relay and verify SARTHI-112 cards."
 )
 

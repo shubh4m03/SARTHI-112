@@ -271,7 +271,7 @@ describe('card page mesh note', () => {
     const line = await screen.findByTestId('mesh-line')
     expect(within(line).getByTestId('mesh-download')).toHaveAttribute('href', 'https://example.org/sarthi.apk')
     expect(within(line).getByTestId('mesh-sha')).toHaveTextContent(`SHA-256: ${SHA}`)
-    expect(line).toHaveTextContent('SARTHI-112 Mesh is built on protestchat')
+    expect(line).toHaveTextContent('SARTHI-112 Mesh is built on an open-source BLE mesh messenger')
     resetAppConfigCache()
   })
 })

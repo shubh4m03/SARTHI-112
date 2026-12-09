@@ -11,7 +11,7 @@ const EMPTY =
 const SHA = '0123456789abcdef'.repeat(4)
 const APK = { url: 'https://example.test/sarthi-112.apk', sha256: SHA }
 const ATTRIBUTION =
-  'SARTHI-112 Mesh is built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.'
+  'SARTHI-112 Mesh is built on an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.'
 
 function stubConfig(body: unknown) {
   const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => body }))
