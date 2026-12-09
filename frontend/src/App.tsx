@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
 import Check from '@/pages/Check'
+import { NotFound, RootError } from '@/pages/Errors'
 import Home from '@/pages/Home'
 
 const CardPage = lazy(() => import('@/pages/CardPage'))
@@ -13,6 +14,7 @@ const Loading = () => <output>Loading…</output>
 const routes: RouteObject[] = [
   {
     element: <Layout />,
+    errorElement: <RootError />,
     children: [
       { index: true, element: <Home /> },
       { path: 'check', element: <Check /> },
@@ -40,6 +42,7 @@ const routes: RouteObject[] = [
           </Suspense>
         ),
       },
+      { path: '*', element: <NotFound /> },
     ],
   },
 ]

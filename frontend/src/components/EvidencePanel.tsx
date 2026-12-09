@@ -60,7 +60,18 @@ export function EvidencePanel({
 }) {
   const { w, wk } = useW()
   const ref = useRef<HTMLElement>(null)
-  useEffect(() => ref.current?.focus(), [check.field])
+  // The element that opened the panel (the row button). Focus returns there on close.
+  const opener = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    const active = document.activeElement
+    if (active instanceof HTMLElement && !ref.current?.contains(active)) opener.current = active
+    ref.current?.focus()
+  }, [check.field])
+  function close() {
+    const target = opener.current
+    onClose()
+    if (target?.isConnected) target.focus()
+  }
   const ev = check.evidence
   const quote = typeof ev.quote === 'string' ? ev.quote : null
   const parts = quote ? highlight(transcript, quote) : null
@@ -85,7 +96,7 @@ export function EvidencePanel({
         </h3>
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           aria-label={w('close')}
           className="grid size-12 shrink-0 place-items-center rounded-lg border border-line"
         >

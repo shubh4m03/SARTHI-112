@@ -262,6 +262,7 @@ describe('Witness result', () => {
     expect(within(quote).getByText('do log ghayal hain').tagName).toBe('MARK')
     await user.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByTestId('quote-in-transcript')).toBeNull()
+    expect(row).toHaveFocus()
   })
 
   it('read aloud without a voice says so', async () => {

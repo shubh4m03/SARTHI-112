@@ -1,5 +1,5 @@
 import { Moon, Phone, Sun, Type } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { LANGS, useI18n, type Lang } from '@/lib/i18n'
 
@@ -28,7 +28,8 @@ function usePersistentToggle(key: string, className: string): [boolean, () => vo
   return [on, () => setOn((v) => !v)]
 }
 
-export function Layout() {
+/** Page chrome (skip link, header with Call 112, footer). Also used by the router error page. */
+export function Shell({ children }: { children: ReactNode }) {
   const { t, lang, setLang } = useI18n()
   const [large, toggleLarge] = usePersistentToggle('largeText', 'large-text')
   const [dark, toggleDark] = usePersistentToggle('dark', 'dark')
@@ -81,12 +82,20 @@ export function Layout() {
         </div>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-16 pt-6 outline-none">
-        <Outlet />
+        {children}
       </main>
       <footer className="mx-auto max-w-5xl px-4 pb-8 text-sm text-ink-soft">
         <p>{t('notDispatch')}</p>
         <p className="mt-1 font-serif italic">{t('principle')}</p>
       </footer>
     </>
+  )
+}
+
+export function Layout() {
+  return (
+    <Shell>
+      <Outlet />
+    </Shell>
   )
 }

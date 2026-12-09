@@ -57,6 +57,7 @@ function useRecorder(onAudio: (blob: Blob) => void, onUnavailable: () => void) {
   const [seconds, setSeconds] = useState(0)
   const rec = useRef<MediaRecorder | null>(null)
   const timer = useRef<number | null>(null)
+  const alive = useRef(true)
 
   function cleanup() {
     if (timer.current !== null) window.clearInterval(timer.current)
@@ -65,7 +66,16 @@ function useRecorder(onAudio: (blob: Blob) => void, onUnavailable: () => void) {
     rec.current = null
     setRecording(false)
   }
-  useEffect(() => cleanup, [])
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      // Leaving the page: stop the mic and drop the recording. Nothing is uploaded.
+      alive.current = false
+      if (rec.current) rec.current.onstop = null
+      stop()
+      cleanup()
+    }
+  }, [])
 
   async function start() {
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) return onUnavailable()
@@ -82,7 +92,7 @@ function useRecorder(onAudio: (blob: Blob) => void, onUnavailable: () => void) {
     r.onstop = () => {
       const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' })
       cleanup()
-      if (blob.size) onAudio(blob)
+      if (blob.size && alive.current) onAudio(blob)
     }
     rec.current = r
     r.start()
@@ -255,21 +265,38 @@ function Result({
   const [selected, setSelected] = useState<VerificationCheck | null>(null)
   const [busy, setBusy] = useState(false)
   const [closedNote, setClosedNote] = useState(false)
+  const [clarifyErr, setClarifyErr] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const rowsRef = useRef<HTMLHeadingElement>(null)
+  const errRef = useRef<HTMLParagraphElement>(null)
+  const [focusRows, setFocusRows] = useState(0)
   useEffect(() => headingRef.current?.focus(), [])
+  // After an answer with no follow-up question, focus moves to the updated rows.
+  useEffect(() => {
+    if (focusRows) rowsRef.current?.focus()
+  }, [focusRows])
+  useEffect(() => {
+    if (clarifyErr) errRef.current?.focus()
+  }, [clarifyErr])
 
   async function answer(a: 'yes' | 'no' | 'not_sure') {
     const q = card.clarifying_question
     if (!q) return
     setBusy(true)
+    setClarifyErr(false)
     try {
       const r = await witnessApi.clarify(data.analysis_token, q.id, a)
       setSelected(null)
       onUpdate(r.card, r.analysis_token)
+      // A new question takes focus itself (Question effect); otherwise go to the rows.
+      if (!r.card.clarifying_question) setFocusRows((n) => n + 1)
     } catch (e) {
       if (e instanceof ApiError && e.code === 'conflict') {
         setClosedNote(true)
         onUpdate({ ...card, clarifying_question: null }, data.analysis_token)
+        setFocusRows((n) => n + 1)
+      } else {
+        setClarifyErr(true) // e.g. the 30-minute analysis token expired
       }
     } finally {
       setBusy(false)
@@ -293,9 +320,14 @@ function Result({
         </header>
         <Warnings codes={card.warnings} />
         {closedNote && <output className="block">{w('questionClosed')}</output>}
+        {clarifyErr && (
+          <p ref={errRef} tabIndex={-1} role="alert" className="rounded-xl border-2 border-st-conflict bg-surface p-3 font-semibold text-st-conflict">
+            {w('clarifyFailed')}
+          </p>
+        )}
         <Question card={card} onAnswer={answer} busy={busy} />
         <section aria-labelledby="rows-h" className="grid gap-2">
-          <h2 id="rows-h" className="font-serif text-xl font-semibold">
+          <h2 id="rows-h" ref={rowsRef} tabIndex={-1} className="font-serif text-xl font-semibold outline-none">
             {w('whatWeChecked')}
           </h2>
           <p className="text-sm text-ink-soft">{w('tapRow')}</p>
@@ -318,7 +350,8 @@ function Result({
       <ScriptPanel script={card.operator_script} speakForMe={speakForMe} />
       <Call112 className="min-h-20 w-full text-2xl" />
       <FirstAidCard aid={card.first_aid} />
-      <ResponderLink token={data.analysis_token} />
+      {/* key: a new answer means new verified facts, so an old link must be made again */}
+      <ResponderLink key={data.analysis_token} token={data.analysis_token} />
       <Button variant="ghost" onClick={onReset} className="justify-self-start underline">
         {w('newReport')}
       </Button>
@@ -340,6 +373,10 @@ export default function Witness() {
   const [progress, setProgress] = useState(0)
   const [result, setResult] = useState<AnalyzeResponse | null>(null)
   const [startedAt, setStartedAt] = useState(0)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (error && step === 'report') errorRef.current?.focus()
+  }, [error, step])
 
   const recorder = useRecorder(
     async (blob) => {
@@ -463,7 +500,7 @@ export default function Witness() {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl border-2 border-st-conflict bg-surface p-3 font-semibold text-st-conflict">
+        <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-xl border-2 border-st-conflict bg-surface p-3 font-semibold text-st-conflict">
           {w(error)}
         </p>
       )}

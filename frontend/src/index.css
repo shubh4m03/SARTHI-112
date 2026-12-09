@@ -16,7 +16,9 @@
   --color-paper: #f7f3ea;
   --color-paper-deep: #ece5d4;
   --color-surface: #fffdf8;
-  --color-line: #c9bfa8;
+  --color-line: #c9bfa8; /* decorative dividers only */
+  --color-field: #7a6f58; /* form control borders: >= 3.9:1 on all light surfaces */
+  --color-focus: #14213d; /* focus ring: >= 12:1 on all light surfaces */
   --color-seal: #8a5a12;
   --color-seal-bright: #e8b04b;
   --color-sos: #b3261e;
@@ -44,6 +46,8 @@
   --color-paper-deep: #17213a;
   --color-surface: #131d33;
   --color-line: #3a4766;
+  --color-field: #8e9bb8; /* >= 5.7:1 on all dark surfaces */
+  --color-focus: #e8b04b; /* >= 8.1:1 on all dark surfaces */
   --color-seal: #e8b04b;
   --color-st-verified: #6fd39a;
   --color-st-corroborated: #5fd0d9;
@@ -63,9 +67,16 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-seal-bright);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* Form controls: unlayered, so it wins over Tailwind's border-line utility (WCAG 1.4.11). */
+input:not([type='file']):not([type='checkbox']):not([type='radio']),
+textarea,
+select {
+  border-color: var(--color-field);
 }
 
 .skip-link {

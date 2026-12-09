@@ -20,11 +20,11 @@ function MatchReason({ code }: { code: string }) {
   const { tk } = useI18n()
   const [key, arg] = code.split(':', 2)
   const label = tk(`match_${key}`, key)
-  const detail = arg ? (key === 'gps_inside' ? ` (${arg} km)` : ` (${arg})`) : ''
   return (
     <li>
       {label}
-      {detail}
+      {arg && key === 'gps_inside' && ` (${arg} km)`}
+      {arg && key !== 'gps_inside' && <span lang="en"> ({arg})</span>}
     </li>
   )
 }
@@ -42,8 +42,15 @@ function Official({ o }: { o: OfficialView }) {
           {t('demoSample')}
         </p>
       )}
-      <p className="font-serif text-2xl font-semibold leading-snug">{o.headline}</p>
-      {o.description && <p className="text-ink-soft">{o.description}</p>}
+      {/* Official words are published in English: mark them so screen readers use an English voice. */}
+      <p lang="en" className="font-serif text-2xl font-semibold leading-snug">
+        {o.headline}
+      </p>
+      {o.description && (
+        <p lang="en" className="text-ink-soft">
+          {o.description}
+        </p>
+      )}
       {o.instruction && (
         <figure className="grid gap-1 border-l-4 border-seal pl-4">
           <figcaption className="text-sm font-semibold uppercase tracking-wide text-ink-soft">
@@ -56,11 +63,11 @@ function Official({ o }: { o: OfficialView }) {
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-base">
         <dt className="font-semibold">{t('issuedBy')}</dt>
-        <dd>{o.sender}</dd>
+        <dd lang="en">{o.sender}</dd>
         <dt className="font-semibold">{t('area')}</dt>
-        <dd>{o.area_desc}</dd>
+        <dd lang="en">{o.area_desc}</dd>
         <dt className="font-semibold">{t('severity')}</dt>
-        <dd>{o.severity}</dd>
+        <dd lang="en">{o.severity}</dd>
         <dt className="font-semibold">{t('expires')}</dt>
         <dd>{date(o.expires)}</dd>
       </dl>
@@ -210,10 +217,14 @@ export function CardBody({ card, changedAt }: { card: CardView; changedAt: numbe
           <ul className="grid gap-2">
             {card.claim_fields.map((f) => (
               <li key={f.field} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface p-3">
-                <span className="font-semibold">{f.field}</span>
-                <span>{f.claim}</span>
+                <span lang="en" className="font-semibold">
+                  {f.field}
+                </span>
+                <span lang="en">{f.claim}</span>
                 <StatusBadge status={f.status} />
-                <span className="w-full text-sm text-ink-soft">{f.reason}</span>
+                <span lang="en" className="w-full text-sm text-ink-soft">
+                  {f.reason}
+                </span>
               </li>
             ))}
           </ul>
@@ -245,8 +256,12 @@ export default function CardPage() {
   }, [card])
 
   // Announce authority changes: assertive only when the alert is cancelled, polite otherwise.
+  // The version number makes every authority change a new text, so a second UPDATE with the
+  // same verdict is still announced (live regions only speak when their text changes).
   const announcement =
-    card && changedAt !== null && card.verdict ? `${t('updatedBanner')} ${tk(`verdict_${card.verdict}`)}` : ''
+    card && changedAt !== null && card.verdict
+      ? `${t('updatedBanner')} ${tk(`verdict_${card.verdict}`)}. ${card.official?.headline ?? ''} (v${card.official?.version ?? 0})`
+      : ''
   const urgent = card?.verdict === 'OFFICIAL_CANCELLED'
 
   return (

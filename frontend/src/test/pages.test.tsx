@@ -99,6 +99,34 @@ describe('Card page', () => {
     expectCall112()
   })
 
+  it('a second UPDATE with the same verdict is announced again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const base = makeCard()
+    const update = (version: number) =>
+      makeCard({ official: { ...base.official!, version, headline: `Flood warning v${version}` } })
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(makeCard(), { etag: '"e1"' }))
+        .mockResolvedValueOnce(jsonResponse(update(2), { etag: '"e2"' }))
+        .mockResolvedValueOnce(jsonResponse(update(3), { etag: '"e3"' })),
+    )
+    const { container } = renderPage(<CardPage />, '/c/abc123def456ghij', '/c/:id')
+    await screen.findByTestId('verdict-stamp')
+    const live = () => container.querySelector('.sr-only[aria-live="polite"]')?.textContent ?? ''
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+    await waitFor(() => expect(live()).toContain('v2'))
+    const first = live()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+    await waitFor(() => expect(live()).toContain('v3'))
+    expect(live()).not.toBe(first)
+  })
+
   it('pauses polling while the tab is hidden', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(makeCard(), { etag: '"e1"' })))

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { ApiError, consoleApi, type ChainState, type OfficialView, type Severity } from '@/lib/api'
 
@@ -51,6 +51,19 @@ function ChainCard({
   const [extend, setExtend] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [note, setNote] = useState('')
+  // Focus handoff: the button that was clicked unmounts, so move focus somewhere useful.
+  const [focusTo, setFocusTo] = useState<'note' | 'trigger' | 'heading' | null>(null)
+  const noteRef = useRef<HTMLInputElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!focusTo) return
+    const el = { note: noteRef, trigger: triggerRef, heading: headingRef }[focusTo].current
+    if (el) {
+      el.focus()
+      setFocusTo(null)
+    }
+  }, [focusTo])
   const id = chain.chain_id
   const closed = chain.state === 'CANCELLED'
 
@@ -78,6 +91,7 @@ function ChainCard({
     try {
       await consoleApi.cancel(token, id, note.trim() || 'Cancelled by issuing authority.')
       setConfirming(false)
+      setFocusTo('heading')
       onDone(`Cancel issued for ${id}.`)
     } catch (err) {
       onDone(errorText(err))
@@ -92,7 +106,9 @@ function ChainCard({
           {id} · v{chain.version} · {chain.severity}
         </span>
       </div>
-      <h2 className="font-serif text-xl font-semibold">{chain.headline}</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="font-serif text-xl font-semibold outline-none">
+        {chain.headline}
+      </h2>
       {!closed && (
         <form onSubmit={update} className="grid gap-3" aria-label={`Issue update for ${id}`}>
           <div className="grid gap-1">
@@ -148,7 +164,14 @@ function ChainCard({
         </form>
       )}
       {!closed && !confirming && (
-        <Button variant="danger" onClick={() => setConfirming(true)}>
+        <Button
+          ref={triggerRef}
+          variant="danger"
+          onClick={() => {
+            setConfirming(true)
+            setFocusTo('note')
+          }}
+        >
           Cancel this alert…
         </Button>
       )}
@@ -157,12 +180,18 @@ function ChainCard({
           <label htmlFor={`n-${id}`} className="font-semibold">
             Cancellation note shown to the public
           </label>
-          <input id={`n-${id}`} className={inputCls} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <input ref={noteRef} id={`n-${id}`} className={inputCls} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" onClick={cancel}>
               Confirm CANCEL
             </Button>
-            <Button variant="outline" onClick={() => setConfirming(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirming(false)
+                setFocusTo('trigger')
+              }}
+            >
               Keep alert
             </Button>
           </div>
@@ -220,7 +249,8 @@ export default function Console() {
   }
 
   return (
-    <section aria-labelledby="console-title" className="grid gap-6">
+    // Operator tool, English only: lang="en" so screen readers do not read it with a hi/pa voice.
+    <section lang="en" aria-labelledby="console-title" className="grid gap-6">
       <div className="grid gap-2">
         <h1 id="console-title" className="font-serif text-3xl font-semibold">
           Issuing authority console (demo)
