@@ -1,9 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { AiMetaLine } from '@/components/AiMeta'
-import { FootnoteRef, Footnotes, footnoteNumber } from '@/components/bulletin/Footnotes'
-import { SectionLabel } from '@/components/bulletin/SectionLabel'
-import { StampGlyph } from '@/components/bulletin/Stamp'
+import { Footnotes } from '@/components/bulletin/Footnotes'
 import { WitnessCardSection } from '@/components/Incident'
 import { StatusBadge } from '@/components/Status'
 import type { CardView } from '@/lib/api'
@@ -11,14 +9,16 @@ import { useI18n } from '@/lib/i18n'
 import { useReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { BusyGuidance } from './BusyGuidance'
+import { CardClaims } from './CardClaims'
 import { Official } from './CardOfficial'
+import { CardRisk } from './CardRisk'
 import { Share } from './CardShare'
 import { CardChecks, CardTicket, type CardCheck } from './CardTicket'
-import { claimNotes, noteIdFor } from './claimNotes'
-import { MatchReason } from './MatchReason'
+import { CardWhyMatched } from './CardWhyMatched'
+import { claimNotes } from './claimNotes'
 import { useC } from './strings'
 import { useDate } from './useDate'
-import { CONTRADICTS, VERDICT_STAMP, VerdictMark } from './VerdictMark'
+import { VERDICT_STAMP, VerdictMark } from './VerdictMark'
 
 /** Card content: verdict ticket, checks, official source, footnotes and share; `offline` greys the status. */
 export function CardBody({
@@ -54,7 +54,6 @@ export function CardBody({
   const [firstKey] = useState(stampKey)
   // Greyed with a filter, not opacity: grayscale keeps luminance, so text contrast stays >= 4.5:1.
   const stale = offline && 'grayscale'
-  const contradicts = card.risk?.reasons.includes(CONTRADICTS) ?? false
   const url = `${window.location.origin}/c/${encodeURIComponent(card.id)}`
   const notes = busy ? [] : claimNotes(card, tk)
   // Numbered sections (01, 02, ...) over the ones this card actually shows.
@@ -148,88 +147,17 @@ export function CardBody({
 
         {busy && <BusyGuidance ownText={ownText} />}
 
-        {!busy && card.risk && (
-          <section
-            aria-labelledby="todo-h"
-            data-tone={card.risk.tone}
-            // A ruled newspaper section, not a coloured accent bar: signal colours only ever mean a status.
-            className={cn('grid gap-3 border-ink pt-3', card.risk.tone === 'urgent' ? 'border-t-[3px] [border-top-style:double]' : 'border-t', stale)}
-          >
-            <h2 id="todo-h" className="label-caps text-ink">
-              {t('whatToDo')}
-            </h2>
-            {contradicts && (
-              // The forward claims a live alert is over: the one thing to read first. Never animated.
-              <p
-                data-testid="contradiction"
-                className="flex items-start gap-2 rounded-[2px] border-2 border-l-8 border-st-conflict bg-surface p-3 text-lg font-semibold text-st-conflict"
-              >
-                <StampGlyph status="CONFLICT" className="mt-1" />
-                {tk(`reason_${CONTRADICTS}`)}
-              </p>
-            )}
-            <p className="font-serif text-story text-ink">{tk(`action_${card.risk.action}`)}</p>
-            <ul className="grid border-t border-rule text-[0.9375rem]">
-              {card.risk.reasons
-                .filter((r) => r !== CONTRADICTS)
-                .map((r) => (
-                  <li key={r} className="border-b border-rule py-2">
-                    {tk(`reason_${r}`, r)}
-                  </li>
-                ))}
-            </ul>
-          </section>
-        )}
+        {!busy && card.risk && <CardRisk risk={card.risk} stale={stale} />}
       </CardTicket>
 
       <div className="grid gap-10 desk:grid-cols-12 desk:gap-x-8">
         <div className="grid min-w-0 content-start gap-10 desk:col-span-8">
           {!busy && o && <Official o={o} n={num('official')} status={status ?? 'OFFLINE'} />}
 
-          {!busy && card.match_reasons.length > 0 && (
-            <section aria-labelledby="why-h" className="grid content-start">
-              <SectionLabel n={num('why')} id="why-h">
-                {t('whyMatched')}
-              </SectionLabel>
-              <ul className="grid border-t-2 border-ink">
-                {card.match_reasons.map((r) => (
-                  <MatchReason key={r} code={r} />
-                ))}
-              </ul>
-            </section>
-          )}
+          {!busy && card.match_reasons.length > 0 && <CardWhyMatched reasons={card.match_reasons} n={num('why')} />}
 
           {!busy && card.claim_fields.length > 0 && (
-            <section aria-labelledby="claims-h" className="grid content-start">
-              <SectionLabel n={num('claims')} id="claims-h">
-                {t('claimsTitle')}
-              </SectionLabel>
-              <ul className={cn('grid border-t-2 border-ink', stale)}>
-                {card.claim_fields.map((f) => {
-                  const noteId = noteIdFor(f.field)
-                  const ref = footnoteNumber(notes, noteId)
-                  return (
-                    <li key={f.field} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule py-3">
-                      <span lang="en" className="label-caps min-w-28 text-muted">
-                        {f.field}
-                      </span>
-                      <span className="text-lg font-medium">
-                        {f.field === 'hazard' && tk(`hazard_${f.claim}`) ? (
-                          <span>{tk(`hazard_${f.claim}`)}</span>
-                        ) : (
-                          <span lang="en">{f.claim}</span>
-                        )}
-                        {ref > 0 && <FootnoteRef noteId={noteId} n={ref} />}
-                      </span>
-                      <StatusBadge status={f.status} />
-                      <span lang="en" className="w-full text-sm text-muted">
-                        {f.reason}
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
+            <CardClaims fields={card.claim_fields} notes={notes} n={num('claims')} stale={stale} />
           )}
 
           {notes.length > 0 && <Footnotes notes={notes} n={num('evidence')} className={stale || undefined} />}
