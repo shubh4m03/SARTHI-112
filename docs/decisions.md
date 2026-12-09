@@ -15,5 +15,5 @@ Start time: **Wed Dec 9 21:39:57 IST 2026**. Hard budget 6 h, ending 03:39:57 IS
 | 9 | 21:40 | Default `GEMINI_MODEL=gemini-2.5-flash`. Startup check verifies the model exists. Override at deploy. | Spec: latest Flash available. Confirm on the project at deploy time. |
 | 10 | 21:40 | Cut for now: Places hospital, Cloud TTS fallback, witnesses corroboration, SACHET live fetch (fixture registry seed labelled "demo sample"). | Not in the 6 h plan. Will add only if time remains. |
 | 11 | 21:40 | Fonts self-hosted via @fontsource (Inter, Fraunces for certificate headings, Noto Sans Devanagari/Gurmukhi). | CSP `font-src 'self'`; no third-party requests. |
-| 12 | 21:49 | Local vitest runs from the uppercase `C:\ loads vitest twice. CI on Linux is unaffected. | Tooling quirk. |
+| 12 | 21:49 | Local vitest runs from the uppercase C: path on Windows; a lowercase c: path loads vitest twice. CI on Linux is unaffected. | Tooling quirk. |
 | 13 | 21:49 | shadcn primitives hand-written in `src/components/ui` (same API and style) instead of `npx shadcn init`. | Interactive CLI; saves time. |
