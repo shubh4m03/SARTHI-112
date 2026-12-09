@@ -1,5 +1,6 @@
 // SMS summary for the user's own contacts (and 112 where SMS to 112 is supported).
 // Built on the phone and opened in the phone's SMS app: nothing is sent by SARTHI-112.
+import { formatLocalClock } from '@/lib/format'
 
 export interface SmsSummary {
   /** Human label, e.g. "Road crash". */
@@ -41,7 +42,6 @@ function truncate(s: string, max: number): string {
   return out.trimEnd() + ELLIPSIS
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
 const stop = (s: string) => (s.endsWith(ELLIPSIS) ? s : `${s}.`)
 
 function compose(type: string, place: string, condition: string, s: SmsSummary): string {
@@ -52,7 +52,7 @@ function compose(type: string, place: string, condition: string, s: SmsSummary):
     const acc = s.gps.accuracy != null ? ` (±${Math.round(s.gps.accuracy)} m)` : ''
     parts.push(`GPS: ${s.gps.lat.toFixed(5)},${s.gps.lng.toFixed(5)}${acc}.`)
   }
-  parts.push(`Time: ${pad(s.time.getHours())}:${pad(s.time.getMinutes())}.`)
+  parts.push(`Time: ${formatLocalClock(s.time)}.`)
   parts.push('Sent from my phone.')
   return parts.join(' ')
 }

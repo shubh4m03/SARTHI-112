@@ -5,6 +5,7 @@ import { statusStripe } from '@/components/bulletin/Stamp'
 import { checkStamp } from '@/components/witness/ui'
 import { Button } from '@/components/ui/button'
 import type { FirstAid, IncidentCard, Priority, VerificationCheck } from '@/lib/api'
+import { dateTimeFormat } from '@/lib/format'
 import type { Lang } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { fieldLabel, fieldValue, useW } from '@/lib/witnessStrings'
@@ -278,7 +279,7 @@ export function Warnings({ codes }: { codes: string[] }) {
 /** Read-only witness card for responders at /c/:id: no transcript, no photo. */
 export function WitnessCardSection({ card, expireAt }: { card: IncidentCard; expireAt: string }) {
   const { w, wk, lang } = useW()
-  const fmt = new Intl.DateTimeFormat(`${lang}-IN`, { dateStyle: 'medium', timeStyle: 'short' })
+  const fmt = dateTimeFormat(lang)
   const loc = card.location
   return (
     <div className="grid gap-5">

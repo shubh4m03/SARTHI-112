@@ -15,17 +15,16 @@ import { useO } from '@/lib/offlineStrings'
 import { listSavedCards } from '@/lib/savedCards'
 import type { SmsSummary } from '@/lib/sms'
 import type { Verdict } from '@/lib/api'
+import { formatLocalClock } from '@/lib/format'
 import type { Lang } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 type Gps = NonNullable<SmsSummary['gps']>
 type Geo = { kind: 'idle' } | { kind: 'locating' } | { kind: 'ok'; gps: Gps } | { kind: 'failed' }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
 function verifiedLabel(ms: number, lang: string): string {
   const d = new Date(ms)
-  const hhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  const hhmm = formatLocalClock(d)
   if (d.toDateString() === new Date().toDateString()) return hhmm
   return `${d.toLocaleDateString(`${lang}-IN`, { day: 'numeric', month: 'short' })} ${hhmm}`
 }

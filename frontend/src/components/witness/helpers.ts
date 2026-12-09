@@ -29,9 +29,7 @@ export function formatElapsed(ms: number): string {
 }
 
 /** Local clock time as HH:MM. */
-export function formatClock(d: Date): string {
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
+export { formatLocalClock as formatClock } from '@/lib/format'
 
 /** First `n` characters (code points, so Devanagari/Gurmukhi are not cut mid-character). */
 export function clip(text: string, n: number): string {
