@@ -4,9 +4,8 @@
 
 > **Gemini understands. Evidence verifies. Rules decide. Humans act.**
 
-- **Live:** `https://<your-app>.up.railway.app` (set at deploy, see [Deploy](#deploy))
+- **Live:** `https://sarthi-112.onrender.com/` 
 - **CI:** ![CI](https://github.com/OWNER/sarthi-112/actions/workflows/ci.yml/badge.svg)
-- **Demo GIF:** `docs/demo.gif` (placeholder)
 
 ---
 
