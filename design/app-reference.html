@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SARTHI-112 Android app · design reference</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/400-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/500.css">
+<style>
+:root{--paper:#F3F0E8;--surface:#FBFAF6;--ink:#14161A;--muted:#4A4F57;--rule:#D9D4C7;--ok:#0F7B4B;--corr:#2F6F9F;--unc:#9A6400;--rev:#B42318;--mesh:#E8EEF3;
+--serif:"Instrument Serif",Georgia,serif;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#2A2F36;font-family:var(--sans);color:var(--ink);padding:32px 16px}
+h1.page{font-family:var(--serif);font-weight:400;color:#ECE8DF;text-align:center;font-size:2.4rem;margin-bottom:6px}
+p.sub{text-align:center;color:#A3A8B0;font-family:var(--mono);font-size:12px;margin-bottom:28px}
+.row{display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+.cap{color:#ECE8DF;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-align:center;margin-top:10px}
+.cap small{display:block;color:#7DA7C9;text-transform:none;letter-spacing:0;margin-top:4px;max-width:300px}
+.phone{width:320px;height:660px;background:var(--paper);border:10px solid #0B0C0E;border-radius:38px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-family:var(--mono);font-size:11px;background:var(--paper)}
+/* app bar */
+.bar{display:flex;justify-content:space-between;align-items:center;padding:8px 14px 10px;border-bottom:3px double var(--ink)}
+.brand{font-family:var(--serif);font-size:1.45rem;line-height:1}
+.brand em{font-style:italic}
+.net{font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:3px 7px;border:1.5px solid currentColor;border-radius:2px}
+.net.on{color:var(--ok)}.net.off{color:var(--rev)}.net.mesh{color:var(--corr)}
+/* 112 strip */
+.s112{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--rev);color:#fff;font-weight:600;font-size:16px;min-height:48px;text-decoration:none}
+.body{flex:1;overflow:hidden;padding:14px}
+/* tabs */
+.tabs{display:flex;border-top:2px solid var(--ink);background:var(--surface)}
+.tabs a{flex:1;text-align:center;padding:8px 0 10px;font-size:11px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-decoration:none;position:relative}
+.tabs a svg{display:block;margin:0 auto 3px;width:20px;height:20px}
+.tabs a.on{color:var(--ink);font-weight:500}
+.tabs a.on::before{content:"";position:absolute;top:-2px;left:22%;right:22%;height:4px;background:var(--ink)}
+.badge{position:absolute;top:4px;right:26%;background:var(--rev);color:#fff;font-size:9px;border-radius:9px;padding:1px 5px}
+/* shared bits */
+.label{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:2px 0 8px;display:flex;gap:8px}
+.label b{color:var(--ink);font-weight:500}
+.stamp{display:inline-flex;align-items:center;font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:3px 7px;border:1.5px solid currentColor;border-radius:2px;transform:rotate(-2deg);background:var(--surface)}
+.ok{color:var(--ok)}.unc{color:var(--unc)}.rev{color:var(--rev)}.corr{color:var(--corr)}
+.card{background:var(--surface);border:2px solid var(--ink);border-left-width:8px;padding:11px 12px;margin-bottom:10px;border-radius:2px}
+.card.k-ok{border-left-color:var(--ok)}.card.k-unc{border-left-color:var(--unc)}.card.k-rev{border-left-color:var(--rev)}.card.k-corr{border-left-color:var(--corr)}
+.card h3{font-family:var(--serif);font-weight:400;font-size:1.25rem;line-height:1.1;margin:6px 0 4px}
+.card p{font-size:12px;color:#2E3238}
+.meta{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px;display:flex;justify-content:space-between}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:2px solid var(--ink);background:var(--surface);font-weight:600;font-size:14px;border-radius:2px;margin-top:8px;width:100%}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.mesh{background:var(--corr);border-color:var(--corr);color:#fff}
+/* radar */
+.radar{position:relative;height:180px;border:2px solid var(--ink);background:var(--mesh);margin-bottom:12px;overflow:hidden}
+.ring{position:absolute;left:50%;top:50%;border:1.5px solid rgba(47,111,159,.35);border-radius:50%;transform:translate(-50%,-50%)}
+.sweep{position:absolute;left:50%;top:50%;width:260px;height:260px;transform:translate(-50%,-50%);border-radius:50%;
+ background:conic-gradient(from 0deg,rgba(47,111,159,.28),transparent 25%);animation:sw 3.2s linear infinite}
+@keyframes sw{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.me{position:absolute;left:50%;top:50%;width:14px;height:14px;background:var(--ink);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 4px var(--surface)}
+.peer{position:absolute;width:10px;height:10px;background:var(--corr);border-radius:50%;animation:pulse 1.8s ease infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(47,111,159,.5)}50%{box-shadow:0 0 0 8px rgba(47,111,159,0)}}
+.radar .cnt{position:absolute;left:10px;bottom:8px;font-family:var(--mono);font-size:11px;color:var(--corr);font-weight:500}
+.radar .bt{position:absolute;right:10px;top:8px;font-family:var(--mono);font-size:10px;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.sweep,.peer{animation:none}}
+/* ticket */
+.ticket{background:var(--surface);border:2px solid var(--ink);border-left:8px solid var(--ok);padding:12px 12px 0 18px;position:relative}
+.ticket .id{font-family:var(--mono);font-size:10px;color:var(--muted);display:flex;justify-content:space-between}
+.ticket h2{font-family:var(--serif);font-weight:400;font-size:1.7rem;line-height:1.05;margin:8px 0}
+.ticket .big{position:absolute;right:12px;top:30px;font-size:12px;padding:5px 9px;border-width:2px;transform:rotate(-7deg)}
+.checks{list-style:none;font-size:12px;margin:6px 0 10px}
+.checks li{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--rule)}
+.checks b{font-family:var(--mono);font-size:10px;font-weight:500;min-width:72px}
+.validity{margin:0 -12px 0 -18px;border-top:2px solid var(--ink);display:flex;align-items:center;gap:8px;padding:7px 12px 7px 18px;font-family:var(--mono);font-size:10px}
+.bar2{flex:1;height:4px;background:var(--rule);position:relative}.bar2 i{position:absolute;inset:0 35% 0 0;background:var(--ink)}
+.hop{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;color:var(--corr);margin:10px 0 2px}
+.hop i{width:7px;height:7px;border-radius:50%;background:var(--corr);display:inline-block}
+.hop span{flex:1;border-top:1.5px dashed var(--corr)}
+/* first run */
+.intro{background:var(--ink);color:var(--paper);height:100%;padding:28px 20px;display:flex;flex-direction:column}
+.intro .k{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:#A3A8B0}
+.intro h2{font-family:var(--serif);font-weight:400;font-size:2.4rem;line-height:1;margin:14px 0}
+.intro h2 em{font-style:italic}
+.intro ul{list-style:none;margin:10px 0 auto}
+.intro li{border-top:1px solid #33373D;padding:10px 0;font-size:13px;display:flex;gap:10px}
+.intro li b{font-family:var(--mono);font-size:11px;color:#7DA7C9;min-width:22px}
+.warnbox{border:1.5px solid var(--unc);color:#F2D9A6;font-size:12px;padding:10px;margin:14px 0}
+.intro .btn{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+/* chat */
+.msg{max-width:82%;padding:8px 10px;border:1.5px solid var(--ink);margin-bottom:8px;font-size:13px;background:var(--surface);border-radius:2px}
+.msg.me2{margin-left:auto;background:var(--ink);color:var(--paper)}
+.msg small{display:block;font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:3px}
+.msg.me2 small{color:#A3A8B0}
+.msg.cardmsg{border-left:6px solid var(--ok)}
+.chan{display:flex;gap:6px;margin-bottom:10px;overflow:hidden}
+.chan span{font-family:var(--mono);font-size:10px;border:1.5px solid var(--ink);padding:4px 8px;white-space:nowrap}
+.chan span.on{background:var(--ink);color:var(--paper)}
+.compose{display:flex;gap:6px;border-top:2px solid var(--ink);padding:8px 10px;background:var(--surface)}
+.compose div{flex:1;border:1.5px solid var(--ink);padding:9px;font-size:12px;color:var(--muted)}
+.compose b{background:var(--ink);color:var(--paper);padding:9px 12px;font-size:12px}
+/* webview hint */
+.wv{border:2px dashed var(--muted);background:var(--surface);padding:10px;margin-bottom:10px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.wvmini{font-family:var(--serif);font-size:1.4rem;color:var(--ink);text-align:center;border-bottom:3px double var(--ink);padding:6px 0 8px;margin-bottom:8px}
+.wvmini em{font-style:italic}
+.offbanner{background:var(--unc);color:#fff;font-size:12px;font-weight:600;padding:8px 12px;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<h1 class="page">SARTHI-112 · Android app</h1>
+<p class="sub">Same "Live Bulletin" system as the web · React Native (Expo) · animations via Reanimated/Moti (React Bits are web-only)</p>
+
+<div class="row">
+
+<!-- 1 FIRST RUN -->
+<div>
+<div class="phone">
+  <div class="status" style="background:var(--ink);color:#A3A8B0"><span>02:20</span><span>BT ● 84%</span></div>
+  <div class="intro">
+    <span class="k">FIRST RUN · 1 OF 1</span>
+    <h2>Verified help that works <em>without internet.</em></h2>
+    <ul>
+      <li><b>01</b>Online: the full SARTHI-112 bulletin, reporting and message checks.</li>
+      <li><b>02</b>Offline: pass verified cards phone-to-phone over Bluetooth.</li>
+      <li><b>03</b>Forged or expired cards are dropped automatically.</li>
+    </ul>
+    <div class="warnbox">Experimental · unaudited. Always call 112 in an emergency.</div>
+    <div class="btn">Allow Bluetooth &amp; continue</div>
+    <p style="font-size:11px;color:#A3A8B0;margin-top:8px;text-align:center">No account. No sign-in. Ever.</p>
+  </div>
+</div>
+<p class="cap">01 · First run<small>One screen, plain promise, permissions asked with a reason.</small></p>
+</div>
+
+<!-- 2 HOME (online, webview) -->
+<div>
+<div class="phone">
+  <div class="status"><span>02:21</span><span>4G ● 84%</span></div>
+  <div class="bar"><span class="brand">SARTHI<em>-112</em></span><span class="net on">● ONLINE</span></div>
+  <a class="s112" href="tel:112">📞 Call 112</a>
+  <div class="body">
+    <div class="wv">↓ WebView: sarthi-112.onrender.com (locked to this origin)</div>
+    <div class="wvmini">Live <em>Bulletin</em></div>
+    <div class="card k-ok"><span class="stamp ok">Verified</span><h3>Zone A: move to Relief Centre B</h3><div class="meta"><span>DEMO DDMA</span><span>until 18:00</span></div></div>
+    <div class="card k-unc"><span class="stamp unc">Unconfirmed</span><h3>"All clear" forward circulating</h3></div>
+    <div class="btn mesh">Save &amp; share offline · 2 cards</div>
+  </div>
+  <div class="tabs">
+    <a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4zM4 9h16"/></svg>Bulletin</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>Mesh<span class="badge">3</span></a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5 9-10"/></svg>Verify</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>Chat</a>
+  </div>
+</div>
+<p class="cap">02 · Bulletin tab (online)<small>Native app bar + network chip + permanent 112 strip around the web app.</small></p>
+</div>
+
+<!-- 3 MESH -->
+<div>
+<div class="phone">
+  <div class="status"><span>02:22</span><span>✈ BT ● 83%</span></div>
+  <div class="bar"><span class="brand">SARTHI<em>-112</em></span><span class="net mesh">● MESH</span></div>
+  <div class="offbanner"><span>No internet · mesh active</span><span>✈</span></div>
+  <a class="s112" href="tel:112">📞 Call 112</a>
+  <div class="body">
+    <div class="radar" aria-label="3 nearby phones">
+      <div class="ring" style="width:80px;height:80px"></div><div class="ring" style="width:150px;height:150px"></div><div class="ring" style="width:230px;height:230px"></div>
+      <div class="sweep"></div><div class="me"></div>
+      <div class="peer" style="left:62%;top:28%"></div><div class="peer" style="left:30%;top:62%"></div><div class="peer" style="left:74%;top:70%"></div>
+      <span class="cnt">3 phones nearby</span><span class="bt">BLE ●</span>
+    </div>
+    <p class="label"><b>01</b> Received · verified on this phone</p>
+    <div class="card k-ok"><span class="stamp ok">Authentic</span><h3>Move to Relief Centre B</h3><div class="meta"><span>via 2 hops</span><span>valid 15:41</span></div></div>
+    <div class="card k-rev" style="opacity:.8"><span class="stamp rev">Expired · dropped</span><h3 style="text-decoration:line-through">Roads in Zone A safe</h3></div>
+  </div>
+  <div class="tabs">
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4zM4 9h16"/></svg>Bulletin</a>
+    <a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>Mesh</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5 9-10"/></svg>Verify</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>Chat</a>
+  </div>
+</div>
+<p class="cap">03 · Mesh tab (offline)<small>Radar sweep = live BLE scan (Reanimated loop, static if reduce-motion). Peer dots pulse.</small></p>
+</div>
+
+<!-- 4 CARD DETAIL -->
+<div>
+<div class="phone">
+  <div class="status"><span>02:23</span><span>✈ BT ● 83%</span></div>
+  <div class="bar"><span class="brand" style="font-size:1.1rem">← Card</span><span class="net mesh">● MESH</span></div>
+  <a class="s112" href="tel:112">📞 Call 112</a>
+  <div class="body">
+    <article class="ticket">
+      <div class="id"><span>VERIFIED INSTRUCTION</span><span>SK-7Q2M-K9TD</span></div>
+      <h2>Move to Relief Centre B</h2>
+      <span class="stamp big ok">Authentic</span>
+      <ul class="checks">
+        <li><b class="ok">SIGNATURE</b>Valid · key DEV-2026-12</li>
+        <li><b class="ok">ISSUED</b>23:52 by SARTHI-112</li>
+        <li><b class="unc">REVOCATION</b>Can't check offline</li>
+      </ul>
+      <div class="validity"><span>VALID</span><span class="bar2"><i></i></span><span>15:41:08</span></div>
+    </article>
+    <div class="hop"><i></i><span></span>Phone A<span></span><i></i><span></span>Phone B<span></span><i></i> you</div>
+    <div class="btn mesh">📡 Broadcast to nearby</div>
+    <div class="btn">Show QR</div>
+    <div class="btn">Open live status (when online)</div>
+  </div>
+</div>
+<p class="cap">04 · Card detail<small>Ticket card + hop path + honest "revocation can't be checked offline".</small></p>
+</div>
+
+<!-- 5 VERIFY -->
+<div>
+<div class="phone">
+  <div class="status"><span>02:24</span><span>✈ BT ● 82%</span></div>
+  <div class="bar"><span class="brand">Verify</span><span class="net off">● OFFLINE</span></div>
+  <a class="s112" href="tel:112">📞 Call 112</a>
+  <div class="body">
+    <p class="label"><b>01</b> Scan or paste a card</p>
+    <div style="height:200px;border:2px solid var(--ink);background:#0B0C0E;position:relative;margin-bottom:10px">
+      <div style="position:absolute;inset:30px;border:3px solid var(--paper);border-radius:4px"></div>
+      <div style="position:absolute;left:30px;right:30px;top:50%;height:2px;background:var(--rev);box-shadow:0 0 8px var(--rev)"></div>
+      <span style="position:absolute;bottom:8px;left:0;right:0;text-align:center;color:#A3A8B0;font-family:var(--mono);font-size:10px">Point at a SARTHI-112 QR</span>
+    </div>
+    <div class="btn">Paste card text</div>
+    <div class="card k-rev" style="margin-top:12px"><span class="stamp rev">Not authentic</span><h3>Don't act on this card</h3><p>The signature doesn't match. It may have been edited.</p></div>
+  </div>
+  <div class="tabs">
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4zM4 9h16"/></svg>Bulletin</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10"/></svg>Mesh</a>
+    <a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5 9-10"/></svg>Verify</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>Chat</a>
+  </div>
+</div>
+<p class="cap">05 · Verify<small>Scanner with red scan line; tampered card = red stripe + plain warning.</small></p>
+</div>
+
+<!-- 6 CHAT -->
+<div>
+<div class="phone">
+  <div class="status"><span>02:25</span><span>✈ BT ● 82%</span></div>
+  <div class="bar"><span class="brand">Chat</span><span class="net mesh">● MESH</span></div>
+  <a class="s112" href="tel:112">📞 Call 112</a>
+  <div class="body">
+    <div class="chan"><span class="on">Everyone nearby</span><span>#zone-a</span><span>Family</span></div>
+    <div class="msg">Is the underpass flooded?<small>NEARBY · 02:18</small></div>
+    <div class="msg me2">Yes, avoid it. Sharing the official card ↓<small>YOU · 02:19 · relayed ✓</small></div>
+    <div class="msg cardmsg"><span class="stamp ok">Authentic card</span><div style="font-family:var(--serif);font-size:1.1rem;margin-top:4px">Move to Relief Centre B</div><small>TAP TO VERIFY · valid 15:41</small></div>
+    <div class="msg">Thanks, heading there.<small>NEARBY · 02:20</small></div>
+  </div>
+  <div class="compose"><div>Message nearby phones…</div><b>Send</b></div>
+  <div class="tabs">
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4zM4 9h16"/></svg>Bulletin</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10"/></svg>Mesh</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5 9-10"/></svg>Verify</a>
+    <a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>Chat</a>
+  </div>
+</div>
+<p class="cap">06 · Chat (protestchat core)<small>Same ink/paper style; a shared card renders as an embedded verified card.</small></p>
+</div>
+
+</div>
+</body>
+</html>

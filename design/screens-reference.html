@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SARTHI-112 · All screens (design reference)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/500.css">
+<style>
+:root{--paper:#F3F0E8;--surface:#FBFAF6;--ink:#14161A;--muted:#4A4F57;--rule:#D9D4C7;--ok:#0F7B4B;--corr:#2F6F9F;--unc:#9A6400;--conf:#B54708;--rev:#B42318;
+--serif:"Instrument Serif",Georgia,serif;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.5}
+.screens-nav{position:sticky;top:0;z-index:10;background:var(--ink);color:var(--paper);display:flex;gap:4px;flex-wrap:wrap;padding:8px 12px;font-family:var(--mono);font-size:12px}
+.screens-nav a{color:var(--paper);text-decoration:none;padding:6px 10px;border:1px solid #33373D}
+.screens-nav a:hover{background:#2A2F36}
+.screen{max-width:1240px;margin:0 auto;padding:40px 24px 60px;border-bottom:3px double var(--ink)}
+.screen-title{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--rev);margin-bottom:6px}
+.note{font-family:var(--mono);font-size:11px;color:var(--corr);background:#E8EEF3;border:1px dashed var(--corr);padding:6px 10px;margin:8px 0 20px;display:inline-block}
+/* compact masthead used on inner pages */
+.mini{display:flex;justify-content:space-between;align-items:center;border-bottom:3px double var(--ink);padding-bottom:10px;margin-bottom:24px;gap:12px;flex-wrap:wrap}
+.mini .brand{font-family:var(--serif);font-size:2rem;line-height:1}
+.mini .brand em{font-style:italic}
+.mini .ed{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.call{background:var(--rev);color:#fff;font-weight:600;text-decoration:none;padding:10px 16px;border-radius:2px;display:inline-flex;gap:8px;align-items:center}
+h1.page{font-family:var(--serif);font-weight:400;font-size:clamp(2.2rem,5vw,3.6rem);line-height:1;margin-bottom:8px}
+.lede{color:var(--muted);font-size:17px;max-width:62ch;margin-bottom:24px}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:24px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.box{background:var(--surface);border:2px solid var(--ink);border-radius:2px;padding:20px}
+.box+.box{margin-top:16px}
+.step{display:flex;gap:14px;align-items:baseline;font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px}
+.step .n{background:var(--ink);color:var(--paper);padding:2px 7px}
+.steps{list-style:none;display:flex;border:2px solid var(--ink);margin-bottom:20px;font-family:var(--mono);font-size:12px}
+.steps li{flex:1;padding:10px;border-right:1px solid var(--rule);text-transform:uppercase;letter-spacing:.06em}
+.steps li:last-child{border-right:0}
+.steps li.on{background:var(--ink);color:var(--paper)}
+.steps li.done{color:var(--ok)}
+/* voice */
+.mic{display:flex;align-items:center;gap:18px}
+.micbtn{width:84px;height:84px;border-radius:50%;background:var(--rev);color:#fff;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 6px #F3D6D3;flex:none}
+.micbtn svg{width:34px;height:34px}
+.meter{display:flex;gap:3px;align-items:end;height:40px}
+.meter i{width:5px;background:var(--ink);display:block}
+.timer{font-family:var(--mono);font-size:22px}
+textarea{width:100%;min-height:110px;border:1.5px solid var(--ink);background:#fff;padding:12px;font:inherit;font-size:16px;border-radius:2px;margin-top:12px}
+label.l{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:block;margin-top:14px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{border:2px solid var(--ink);background:var(--surface);padding:12px 16px;font-weight:600;border-radius:2px;min-height:48px;display:inline-flex;gap:8px;align-items:center;font:inherit;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.big{width:100%;justify-content:center;font-size:18px;min-height:56px}
+.photo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.photo .btn{justify-content:center}
+.loc{display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--ok);background:#EAF4EE;padding:10px 12px;margin-top:10px;font-family:var(--mono);font-size:13px}
+/* stamps */
+.stamp{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-weight:500;font-size:12px;letter-spacing:.14em;text-transform:uppercase;padding:4px 9px;border:1.5px solid currentColor;border-radius:2px;transform:rotate(-2deg);background:var(--surface)}
+.ok{color:var(--ok)}.unc{color:var(--unc)}.rev{color:var(--rev)}.corr{color:var(--corr)}.conf{color:var(--conf)}
+/* ticket */
+.ticket{position:relative;background:var(--surface);border:2px solid var(--ink);padding:20px 20px 0 34px;border-left:10px solid var(--ok);
+ -webkit-mask:radial-gradient(circle 6px at 0 12px,transparent 98%,#000) 0 0/100% 24px repeat-y;mask:radial-gradient(circle 6px at 0 12px,transparent 98%,#000) 0 0/100% 24px repeat-y}
+.ticket .id{font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.ticket h2{font-family:var(--serif);font-weight:400;font-size:2.2rem;line-height:1.05;margin:10px 0}
+.ticket .big{position:absolute;right:20px;top:46px;font-size:16px;padding:8px 12px;border-width:2px;transform:rotate(-7deg)}
+.fields{list-style:none;margin:14px 0}
+.fields li{display:grid;grid-template-columns:130px 1fr auto;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--rule);font-size:15px}
+.fields li b{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.fields sup a{font-family:var(--mono);font-size:11px;color:var(--corr);text-decoration:none}
+.validity{margin:0 -20px 0 -34px;border-top:2px solid var(--ink);display:flex;align-items:center;gap:10px;padding:10px 20px 10px 34px;font-family:var(--mono);font-size:12px}
+.bar{flex:1;height:5px;background:var(--rule);position:relative}.bar i{position:absolute;inset:0 30% 0 0;background:var(--ink)}
+/* question */
+.q{border:2px solid var(--unc);background:#FBF3E4;padding:16px;margin-top:16px}
+.q h3{font-family:var(--serif);font-weight:400;font-size:1.6rem}
+.q .btnrow .btn{flex:1;justify-content:center}
+/* script */
+.script{border:2px solid var(--ink);background:var(--ink);color:var(--paper);padding:18px}
+.script .lab{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:#A3A8B0;text-transform:uppercase}
+.script p{font-size:19px;margin:8px 0 12px;line-height:1.45}
+.script .btn{background:transparent;color:var(--paper);border-color:#5B6470}
+/* evidence footnotes */
+.ev{list-style:none;counter-reset:e;font-size:14px}
+.ev li{padding:8px 0;border-top:1px solid var(--rule);display:flex;gap:10px}
+.ev li span{font-family:var(--mono);font-size:11px;color:var(--corr);min-width:22px}
+.photoev{position:relative;background:#cfc9bb;height:180px;margin-bottom:10px;border:1.5px solid var(--ink)}
+.photoev .bx{position:absolute;border:2px solid var(--ok);font-family:var(--mono);font-size:10px;color:#fff;background:transparent}
+.photoev .bx span{background:var(--ok);padding:1px 4px;position:absolute;top:-16px;left:-2px;white-space:nowrap}
+.aid ol{margin:8px 0 0 20px;font-size:15px}.aid li{padding:3px 0}
+/* check */
+.drop{border:2px dashed var(--ink);background:var(--surface);padding:28px;text-align:center}
+.drop b{font-family:var(--serif);font-size:1.6rem;font-weight:400;display:block}
+.claim{display:grid;grid-template-columns:1fr auto;gap:12px;border:2px solid var(--ink);border-left-width:10px;background:var(--surface);padding:16px;margin-top:14px}
+.claim.c-ok{border-left-color:var(--ok)}.claim.c-conf{border-left-color:var(--conf)}.claim.c-rev{border-left-color:var(--rev)}
+.claim h3{font-family:var(--serif);font-weight:400;font-size:1.5rem;line-height:1.1}
+.claim .why{font-size:14px;color:var(--muted);margin-top:6px}
+.claim .act{margin-top:10px;font-weight:600}
+.warn{background:#FBE9E7;border:2px solid var(--rev);padding:10px 12px;margin-top:10px;font-weight:600;color:var(--rev)}
+/* console */
+.banner{background:repeating-linear-gradient(-45deg,#FBF3E4 0 12px,#F5E7CC 12px 24px);border:2px solid var(--unc);padding:10px 14px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:18px}
+.tabs{display:flex;border-bottom:2px solid var(--ink);margin-bottom:16px}
+.tabs span{padding:10px 16px;font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.tabs span.on{background:var(--ink);color:var(--paper)}
+table.q2{width:100%;border-collapse:collapse;background:var(--surface);border:2px solid var(--ink);font-size:14px}
+table.q2 th{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:10px;border-bottom:2px solid var(--ink);background:#EDE9DF}
+table.q2 td{padding:12px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+table.q2 .mini-btn{border:1.5px solid var(--ink);background:var(--surface);padding:6px 10px;font:inherit;font-size:13px;font-weight:600;margin-right:4px;cursor:pointer}
+table.q2 .mini-btn.ap{background:var(--ok);color:#fff;border-color:var(--ok)}
+/* demo timeline */
+.tl{list-style:none;border-left:3px solid var(--ink);margin-left:8px}
+.tl li{position:relative;padding:0 0 18px 20px}
+.tl li::before{content:"";position:absolute;left:-9px;top:4px;width:15px;height:15px;border-radius:50%;background:var(--surface);border:3px solid var(--ink)}
+.tl li.done::before{background:var(--ink)}
+.tl b{font-family:var(--mono);font-size:12px}
+.struck{text-decoration:line-through;color:var(--muted)}
+/* offline */
+.offgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.offgrid{grid-template-columns:1fr}}
+.numbig a{display:flex;justify-content:space-between;align-items:center;border:2px solid var(--ink);background:var(--surface);padding:14px 16px;margin-bottom:8px;text-decoration:none;color:inherit;font-weight:600}
+.numbig a b{font-family:var(--mono);font-size:22px}
+.numbig a.u{background:var(--rev);color:#fff;border-color:var(--rev)}
+.mesh{border:2px solid var(--ink);background:#E8EEF3;padding:18px;box-shadow:4px 4px 0 var(--corr)}
+.mesh h3{font-family:var(--serif);font-weight:400;font-size:1.6rem}
+.offbadge{display:inline-block;font-family:var(--mono);font-size:11px;border:1.5px solid var(--muted);color:var(--muted);padding:3px 8px;margin-bottom:10px}
+.lib{font-family:var(--mono);font-size:10px;color:var(--corr);display:block;margin-top:6px}
+</style>
+</head>
+<body>
+<nav class="screens-nav" aria-label="Screens">
+  <a href="#witness">01 Witness form</a><a href="#result">02 Witness result</a><a href="#check">03 Check a message</a><a href="#card">04 Shared card</a><a href="#demo">05 Revocation demo</a><a href="#console">06 Authority console</a><a href="#offline">07 Offline kit</a>
+</nav>
+
+<!-- ============ 01 WITNESS FORM ============ -->
+<section class="screen" id="witness">
+  <p class="screen-title">Screen 01 · /witness</p>
+  <span class="note">Components: 21st.dev "AI Voice Input" restyled → mic block · shadcn Textarea/Button restyled · Camera: native capture input + getUserMedia dialog</span>
+  <div class="mini"><span class="brand">SARTHI-112 <em>Live Bulletin</em></span><span class="ed">Witness report · 01:42 IST</span><a class="call" href="tel:112">Call 112</a></div>
+  <h1 class="page">What's happening?</h1>
+  <p class="lede">Speak or type in any language. We check every detail before it goes in your handoff.</p>
+  <ol class="steps"><li class="on">01 Describe</li><li>02 Photo</li><li>03 Location</li><li>04 Review</li></ol>
+  <div class="two">
+    <div>
+      <div class="box">
+        <div class="step"><span class="n">01</span> Speak or type</div>
+        <div class="mic">
+          <button class="micbtn" aria-label="Stop recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12"/></svg></button>
+          <div>
+            <div class="timer">0:14 / 1:00</div>
+            <div class="meter" aria-hidden="true"><i style="height:30%"></i><i style="height:60%"></i><i style="height:90%"></i><i style="height:50%"></i><i style="height:75%"></i><i style="height:40%"></i><i style="height:95%"></i><i style="height:55%"></i><i style="height:35%"></i><i style="height:70%"></i></div>
+            <span class="lib">Recording · tap to stop · noise suppression on</span>
+          </div>
+        </div>
+        <label class="l" for="t">Check what we heard (edit anything)</label>
+        <textarea id="t">Truck hit a bike near LPU main gate, do log ghayal hain, ek aadmi road pe pada hai, khoon nikal raha hai</textarea>
+        <span class="lib">Detected: Hinglish (hi-Latn) · live preview, final transcript by Gemini</span>
+      </div>
+      <div class="box">
+        <div class="step"><span class="n">02</span> Photo (optional)</div>
+        <div class="photo"><button class="btn primary">📷 Take photo</button><button class="btn">Choose from gallery</button></div>
+        <span class="lib">Photos taken here count as "taken just now" evidence. Never stored.</span>
+      </div>
+      <div class="box">
+        <div class="step"><span class="n">03</span> Location</div>
+        <div class="loc"><span>📍 31.2536, 75.7037 · ±12 m</span><span class="ok">GPS ON</span></div>
+      </div>
+      <button class="btn primary big" style="margin-top:16px">Check and prepare handoff →</button>
+    </div>
+    <aside>
+      <div class="box"><p class="step"><span class="n">i</span> How we decide</p>
+        <p style="font-size:15px">Gemini only reads your report. Every detail must be found in your own words, your photo or your GPS before it goes in the handoff. Anything unconfirmed is marked "caller reports".</p></div>
+      <div class="box"><label><input type="checkbox"> <b>Speak for me</b></label><p style="font-size:14px;color:var(--muted)">Can't talk? We'll read your handoff aloud to the 112 operator.</p></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 02 WITNESS RESULT ============ -->
+<section class="screen" id="result">
+  <p class="screen-title">Screen 02 · /witness result</p>
+  <span class="note">React Bits: DecryptedText (card ID once) · Status stamps: SVG stroke-draw · Evidence boxes: SVG overlay from box_2d</span>
+  <div class="mini"><span class="brand">SARTHI-112 <em>Live Bulletin</em></span><span class="ed">Handoff ready · 01:43 IST</span><a class="call" href="tel:112">Call 112</a></div>
+  <div class="two">
+    <div>
+      <article class="ticket" aria-label="Incident card">
+        <div class="id"><span>INCIDENT HANDOFF · HIGH PRIORITY</span><span>SK-4F8N-2QWA</span></div>
+        <h2>Road crash near LPU main gate</h2>
+        <span class="stamp big ok">Verified</span>
+        <ul class="fields">
+          <li><b>Type</b><span>Road crash <sup><a href="#">[1][2]</a></sup></span><span class="stamp corr">Corroborated</span></li>
+          <li><b>Location</b><span>Near LPU main gate · GPS 180 m away <sup><a href="#">[3]</a></sup></span><span class="stamp ok">Verified</span></li>
+          <li><b>People</b><span>Caller reports 2 · photo shows ≥1 <sup><a href="#">[1][2]</a></sup></span><span class="stamp unc">Unconfirmed</span></li>
+          <li><b>Condition</b><span>Visible bleeding <sup><a href="#">[1][2]</a></sup></span><span class="stamp corr">Corroborated</span></li>
+          <li><b>Hazard</b><span>Moving traffic <sup><a href="#">[1]</a></sup></span><span class="stamp unc">Caller reports</span></li>
+        </ul>
+        <div class="validity"><span>VALID</span><span class="bar"><i></i></span><span>01:58:20</span></div>
+      </article>
+      <div class="q" role="group" aria-labelledby="qh">
+        <h3 id="qh">Can you see a second injured person?</h3>
+        <div class="btnrow"><button class="btn">Yes</button><button class="btn">No</button><button class="btn">Not sure</button></div>
+      </div>
+      <div class="script" style="margin-top:16px">
+        <span class="lab">Tell the operator · English</span>
+        <p>"Emergency: road crash near LPU main gate. Caller reports about 2 people injured. One person is lying on the road with visible bleeding. Danger: moving traffic. My GPS location is 31.2536, 75.7037."</p>
+        <div class="btnrow"><button class="btn">🔊 Read aloud</button><button class="btn">Copy</button><button class="btn">Share</button><button class="btn">हिंदी</button></div>
+      </div>
+      <a class="call" href="tel:112" style="margin-top:16px;width:100%;justify-content:center;min-height:60px;font-size:20px">Call 112 now</a>
+    </div>
+    <aside>
+      <div class="box">
+        <p class="step"><span class="n">02</span> Evidence</p>
+        <div class="photoev" aria-label="Photo with detected evidence">
+          <div class="bx" style="left:20%;top:45%;width:30%;height:35%"><span>[2] person on road</span></div>
+          <div class="bx" style="left:58%;top:25%;width:30%;height:40%;border-color:var(--corr)"><span style="background:var(--corr)">[2] vehicle</span></div>
+        </div>
+        <ol class="ev">
+          <li><span>[1]</span>Your words: "ek aadmi road pe pada hai, khoon nikal raha hai"</li>
+          <li><span>[2]</span>Photo taken in SARTHI-112 just now · 2 detections</li>
+          <li><span>[3]</span>GPS 31.2536, 75.7037 ±12 m · place name 180 m away</li>
+        </ol>
+      </div>
+      <div class="box aid">
+        <p class="step"><span class="n">03</span> While you wait</p>
+        <ol><li>Keep off the road and warn traffic.</li><li>Don't move the injured person unless there's fire or danger.</li><li>Press firmly on bleeding with a clean cloth.</li><li>Don't remove a rider's helmet.</li></ol>
+        <span class="lib">General guidance · Indian Red Cross / WHO principles · follow the operator</span>
+      </div>
+      <div class="box"><label><input type="checkbox"> Share an anonymised summary to the public bulletin after authority review</label></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 03 CHECK ============ -->
+<section class="screen" id="check">
+  <p class="screen-title">Screen 03 · /check</p>
+  <span class="note">Components: 21st.dev "File Upload" restyled → dropzone (paste + keyboard button) · React Bits: AnimatedList for claims entering</span>
+  <div class="mini"><span class="brand">SARTHI-112 <em>Live Bulletin</em></span><span class="ed">Check a message · 01:44 IST</span><a class="call" href="tel:112">Call 112</a></div>
+  <h1 class="page">Got a forward? Check it first.</h1>
+  <p class="lede">Screenshot, PDF, voice note or pasted text. We match every instruction against official bulletins: who issued it, whether it's still in force, and whether it applies where you are.</p>
+  <div class="two">
+    <div>
+      <div class="drop"><b>Drop, paste or choose a file</b><p style="color:var(--muted);font-size:14px;margin:6px 0 12px">JPG, PNG, PDF · or paste text · max 5 MB</p><div class="btnrow" style="justify-content:center"><button class="btn primary">Choose file</button><button class="btn">📷 Photograph a notice</button><button class="btn">Paste text</button></div></div>
+      <div class="claim c-ok"><div><span class="stamp ok">Verified</span><h3>"Zone A: move to Relief Centre B before 18:00"</h3><p class="why">Matches Demo DDMA bulletin #4 · active · latest in chain · you are inside Zone A</p><p class="act">Follow this instruction.</p></div></div>
+      <div class="claim c-rev"><div><span class="stamp rev">Expired</span><h3>"All roads in Zone A are safe"</h3><p class="why">Matches bulletin #1 (yesterday) · expired 08:00 today</p><div class="warn">This relaxed a safety order and is no longer in force. Do not act on it. Do not forward.</div></div></div>
+      <div class="claim c-conf"><div><span class="stamp conf">Conflict</span><h3>"Lockdown lifted, return home"</h3><p class="why">Unknown authority · contradicts an active official bulletin for Zone A</p><div class="warn">Official instructions say otherwise. Follow bulletin #4 above.</div></div></div>
+    </div>
+    <aside>
+      <div class="box"><p class="step"><span class="n">i</span> Statuses</p>
+        <ul class="ev"><li><span class="stamp ok">Verified</span>&nbsp;Official, active, applies here</li><li><span class="stamp unc">Unconfirmed</span>&nbsp;No official source found. Not "fake", not "safe"</li><li><span class="stamp conf">Conflict</span>&nbsp;An official source says otherwise</li><li><span class="stamp rev">Superseded</span>&nbsp;Replaced by a newer order</li></ul></div>
+      <div class="box"><p style="font-size:14px"><b>No alert does not mean safe.</b> If you see danger, call 112.</p></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 04 SHARED CARD ============ -->
+<section class="screen" id="card">
+  <p class="screen-title">Screen 04 · /c/:id (shared living card)</p>
+  <span class="note">Polls with ETag every 10 s (2 s in demo) · status change → stamp redraw + assertive announcement · offline → greyed "last verified" overlay</span>
+  <div class="mini"><span class="brand">SARTHI-112 <em>Live Bulletin</em></span><span class="ed">Re-verified 01:45:12 IST</span><a class="call" href="tel:112">Call 112</a></div>
+  <div class="two">
+    <article class="ticket" style="border-left-color:var(--rev)">
+      <div class="id"><span>VERIFIED INSTRUCTION · v3</span><span>SK-7Q2M-K9TD</span></div>
+      <h2 class="struck">Move to Relief Centre A</h2>
+      <span class="stamp big rev">Superseded</span>
+      <div class="warn" style="color:var(--ink);background:#EAF4EE;border-color:var(--ok)">Replaced at 23:52 by Demo DDMA: <b>Move to Relief Centre B</b> →</div>
+      <ul class="fields">
+        <li><b>Authority</b><span>Demo DDMA (simulated)</span><span class="stamp ok">Matched</span></li>
+        <li><b>Applies</b><span>Zone A · you are inside</span><span class="stamp ok">Here</span></li>
+        <li><b>History</b><span>3 versions · verified in your browser</span><span class="stamp ok">Intact</span></li>
+      </ul>
+      <div class="validity"><span>ENDED</span><span class="bar"><i style="inset:0 100% 0 0"></i></span><span>23:52</span></div>
+    </article>
+    <aside>
+      <div class="box"><p class="step"><span class="n">↺</span> Version history</p>
+        <ol class="tl"><li class="done"><b>v1 · 21:10</b><br>Alert issued: Relief Centre A</li><li class="done"><b>v2 · 22:30</b><br>Reporter confirmed location</li><li class="done"><b>v3 · 23:52</b><br>Superseded by bulletin #4</li></ol></div>
+      <div class="box"><p class="step"><span class="n">⇄</span> Share</p><div class="btnrow"><button class="btn">Copy link</button><button class="btn">QR</button><button class="btn">Share offline</button></div></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 05 DEMO ============ -->
+<section class="screen" id="demo">
+  <p class="screen-title">Screen 05 · /demo (self-running, ~30 s)</p>
+  <span class="note">Isolated demo session · future-dated bulletins (no background job) · same card component as /c/:id</span>
+  <div class="mini"><span class="brand">SARTHI-112 <em>Live Bulletin</em></span><span class="ed">Demo · simulated authority</span><a class="call" href="tel:112">Call 112</a></div>
+  <h1 class="page">Watch an instruction get revoked</h1>
+  <div class="two">
+    <article class="ticket"><div class="id"><span>DEMO CARD</span><span>SK-DEMO-0001</span></div><h2>Move to Relief Centre B</h2><span class="stamp big ok">Verified</span><p style="color:var(--muted);margin:8px 0 16px">Updated 12 s ago. Open this card on a second phone with the QR: both update together.</p><div class="validity"><span>VALID</span><span class="bar"><i></i></span><span>00:17:48</span></div></article>
+    <aside class="box"><p class="step"><span class="n">⏱</span> Timeline</p>
+      <ol class="tl" aria-live="polite"><li class="done"><b>0 s</b><br>Official order: go to Relief Centre A</li><li class="done"><b>12 s</b><br>Authority updates it: Centre A flooded → Centre B</li><li><b>24 s</b><br>An unverified "all clear" tries to relax it, and SARTHI-112 blocks it</li></ol>
+      <button class="btn" style="margin-top:8px">↻ Replay</button></aside>
+  </div>
+</section>
+
+<!-- ============ 06 CONSOLE ============ -->
+<section class="screen" id="console">
+  <p class="screen-title">Screen 06 · /console (simulated authority, token-gated)</p>
+  <span class="note">shadcn Tabs + Table restyled · plain-text edit only · every action logged</span>
+  <div class="banner">⚠ Simulated authority, for demonstration only. In production, bulletins come from NDMA SACHET (CAP).</div>
+  <h1 class="page">Authority console</h1>
+  <div class="tabs"><span class="on">Moderation queue (3)</span><span>Post headline</span><span>Bulletins</span><span>Log</span></div>
+  <table class="q2">
+    <thead><tr><th>Draft headline (rule-built)</th><th>Checks</th><th>Area</th><th>Received</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr><td><b>Road crash near LPU main gate</b><br><span style="color:var(--muted)">2 injured (1 confirmed) · moving traffic</span></td><td><span class="stamp ok">3 verified</span> <span class="stamp unc">1 unconf.</span></td><td>~31.25, 75.70</td><td>01:43</td><td><button class="mini-btn ap">Approve</button><button class="mini-btn">Edit</button><button class="mini-btn">Reject</button></td></tr>
+      <tr><td><b>Waterlogging on Phagwara–Jalandhar road</b><br><span style="color:var(--muted)">Underpass flooded</span></td><td><span class="stamp corr">corroborated</span></td><td>~31.22, 75.77</td><td>01:31</td><td><button class="mini-btn ap">Approve</button><button class="mini-btn">Edit</button><button class="mini-btn">Reject</button></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 07 OFFLINE ============ -->
+<section class="screen" id="offline">
+  <p class="screen-title">Screen 07 · /offline (works with no JS and no network)</p>
+  <span class="note">Precached by the service worker · static HTML fallback · contacts stored on device only</span>
+  <div class="mini"><span class="brand">SARTHI-112 <em>Offline kit</em></span><span class="ed"><span class="offbadge">● OFFLINE · last synced 01:40</span></span><a class="call" href="tel:112">Call 112</a></div>
+  <div class="offgrid">
+    <div class="numbig"><p class="step"><span class="n">01</span> Call</p>
+      <a class="u" href="tel:112">Emergency <b>112</b></a><a href="tel:100">Police <b>100</b></a><a href="tel:101">Fire <b>101</b></a><a href="tel:108">Ambulance <b>108</b></a><a href="tel:1098">Child <b>1098</b></a>
+      <p class="lib">Verify locally · Phone panic: press power ×3 (smartphone) or long-press 5/9 (feature phone)</p></div>
+    <div class="box"><p class="step"><span class="n">02</span> Tell your people</p>
+      <ul class="ev"><li>Mom · +91 98•••• 1204</li><li>Rahul · +91 99•••• 8812</li></ul>
+      <button class="btn primary big" style="margin-top:10px">✉ Notify my contacts (SMS + GPS)</button>
+      <p class="lib">Contacts never leave this phone. Works with basic signal, no data.</p></div>
+    <div class="mesh"><span class="offbadge" style="border-color:var(--corr);color:var(--corr)">ANDROID · EXPERIMENTAL</span>
+      <h3>No signal at all? Mesh mode</h3><p style="font-size:14px;margin:6px 0 10px">The SARTHI-112 Android app passes cards phone-to-phone over Bluetooth.</p>
+      <button class="btn primary big">Download Android app (APK)</button>
+      <p class="lib">SHA-256 shown when available · Built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon.</p></div>
+  </div>
+  <div class="box" style="margin-top:16px"><p class="step"><span class="n">03</span> Saved cards</p>
+    <div class="claim c-ok" style="opacity:.75"><div><span class="stamp" style="color:var(--muted)">Last verified 01:40</span><h3>Move to Relief Centre B</h3><p class="why">Can't re-check offline. Status may have changed since.</p></div></div></div>
+</section>
+</body>
+</html>
