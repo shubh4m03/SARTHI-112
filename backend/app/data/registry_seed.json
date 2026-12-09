@@ -1,0 +1,103 @@
+{
+  "_note": "DEMO SAMPLE. Modelled on the CAP 1.2 fields that NDMA SACHET publishes. Not live official alerts. Times are hours relative to server start.",
+  "chains": [
+    {
+      "chain_id": "pb-flood-ludhiana",
+      "messages": [
+        {
+          "identifier": "IN-PSDMA-FLD-0001",
+          "sender": "Punjab State Disaster Management Authority (demo sample)",
+          "sent_h": -3, "msg_type": "Alert", "references": null,
+          "hazard": "FLOOD", "event": "Flood", "severity": "Severe",
+          "headline": "Flood warning: Sutlej rising near Ludhiana",
+          "description": "Water level in the Sutlej is rising after heavy upstream rain. Low-lying areas along the river near Ludhiana and Phillaur may flood in the next 24 hours.",
+          "instruction": "Move to higher ground. Stay away from the river banks. Do not walk or drive through flowing water. Follow district administration instructions.",
+          "area_desc": "Ludhiana district, along the Sutlej",
+          "area_keywords": ["Ludhiana", "लुधियाना", "ਲੁਧਿਆਣਾ", "Sutlej", "सतलुज", "ਸਤਲੁਜ", "Phillaur", "फिल्लौर", "ਫਿਲੌਰ"],
+          "lat": 30.901, "lng": 75.857, "radius_km": 30,
+          "effective_h": -3, "expires_h": 21
+        }
+      ]
+    },
+    {
+      "chain_id": "pb-rain-jalandhar",
+      "messages": [
+        {
+          "identifier": "IN-IMD-RAIN-0101",
+          "sender": "India Meteorological Department (demo sample)",
+          "sent_h": -6, "msg_type": "Alert", "references": null,
+          "hazard": "HEAVY_RAIN", "event": "Heavy rain", "severity": "Moderate",
+          "headline": "Heavy rain likely in Jalandhar and Phagwara",
+          "description": "Heavy rain is likely at isolated places in Jalandhar, Kapurthala and Phagwara.",
+          "instruction": "Avoid waterlogged underpasses. Stay indoors during heavy spells.",
+          "area_desc": "Jalandhar, Kapurthala and Phagwara",
+          "area_keywords": ["Jalandhar", "जालंधर", "ਜਲੰਧਰ", "Phagwara", "फगवाड़ा", "ਫਗਵਾੜਾ", "Kapurthala", "कपूरथला", "ਕਪੂਰਥਲਾ", "LPU"],
+          "lat": 31.254, "lng": 75.704, "radius_km": 30,
+          "effective_h": -6, "expires_h": 18
+        },
+        {
+          "identifier": "IN-IMD-RAIN-0102",
+          "sender": "India Meteorological Department (demo sample)",
+          "sent_h": -1, "msg_type": "Update", "references": "IN-IMD-RAIN-0101",
+          "hazard": "HEAVY_RAIN", "event": "Heavy rain", "severity": "Severe",
+          "headline": "Upgraded: very heavy rain in Jalandhar and Phagwara",
+          "description": "Rain has intensified. Waterlogging reported on the NH-44 underpasses near Phagwara.",
+          "instruction": "Avoid NH-44 underpasses. Do not drive through water. Keep children away from drains.",
+          "area_desc": "Jalandhar, Kapurthala and Phagwara",
+          "area_keywords": ["Jalandhar", "जालंधर", "ਜਲੰਧਰ", "Phagwara", "फगवाड़ा", "ਫਗਵਾੜਾ", "Kapurthala", "कपूरथला", "ਕਪੂਰਥਲਾ", "LPU", "NH-44"],
+          "lat": 31.254, "lng": 75.704, "radius_km": 30,
+          "effective_h": -1, "expires_h": 12
+        }
+      ]
+    },
+    {
+      "chain_id": "pb-bhakra-release",
+      "messages": [
+        {
+          "identifier": "IN-BBMB-DAM-0007",
+          "sender": "Bhakra Beas Management Board (demo sample)",
+          "sent_h": -30, "msg_type": "Alert", "references": null,
+          "hazard": "DAM_RELEASE", "event": "Dam water release", "severity": "Severe",
+          "headline": "Advisory: controlled release from Bhakra dam",
+          "description": "Controlled water release planned from Bhakra dam. Areas downstream along the Sutlej near Nangal and Ropar may see higher flow.",
+          "instruction": "Stay away from the river bed downstream of Nangal. Do not bathe or fish in the river.",
+          "area_desc": "Downstream of Bhakra dam: Nangal, Anandpur Sahib, Ropar",
+          "area_keywords": ["Bhakra", "भाखड़ा", "ਭਾਖੜਾ", "Nangal", "नंगल", "ਨੰਗਲ", "Ropar", "रोपड़", "ਰੋਪੜ", "Rupnagar", "Anandpur"],
+          "lat": 31.25, "lng": 76.45, "radius_km": 40,
+          "effective_h": -30, "expires_h": 12
+        },
+        {
+          "identifier": "IN-BBMB-DAM-0008",
+          "sender": "Bhakra Beas Management Board (demo sample)",
+          "sent_h": -20, "msg_type": "Cancel", "references": "IN-BBMB-DAM-0007",
+          "hazard": "DAM_RELEASE", "event": "Dam water release", "severity": "Minor",
+          "headline": "Withdrawn: Bhakra release advisory",
+          "description": "The planned release was not carried out. Reservoir level is within normal limits.",
+          "instruction": "No action needed. Messages asking people to evacuate because of a Bhakra release are outdated.",
+          "area_desc": "Downstream of Bhakra dam: Nangal, Anandpur Sahib, Ropar",
+          "area_keywords": ["Bhakra", "भाखड़ा", "ਭਾਖੜਾ", "Nangal", "नंगल", "ਨੰਗਲ", "Ropar", "रोपड़", "ਰੋਪੜ", "Rupnagar", "Anandpur"],
+          "lat": 31.25, "lng": 76.45, "radius_km": 40,
+          "effective_h": -20, "expires_h": 12
+        }
+      ]
+    },
+    {
+      "chain_id": "dl-heatwave",
+      "messages": [
+        {
+          "identifier": "IN-IMD-HW-0042",
+          "sender": "India Meteorological Department (demo sample)",
+          "sent_h": -50, "msg_type": "Alert", "references": null,
+          "hazard": "HEATWAVE", "event": "Heatwave", "severity": "Severe",
+          "headline": "Severe heatwave in Delhi",
+          "description": "Maximum temperatures of 45 to 47 degrees Celsius expected.",
+          "instruction": "Stay indoors between noon and 4 pm. Drink water often.",
+          "area_desc": "National Capital Territory of Delhi",
+          "area_keywords": ["Delhi", "दिल्ली", "ਦਿੱਲੀ", "New Delhi"],
+          "lat": 28.61, "lng": 77.21, "radius_km": 40,
+          "effective_h": -50, "expires_h": -2
+        }
+      ]
+    }
+  ]
+}

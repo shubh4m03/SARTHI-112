@@ -1,0 +1,399 @@
+"""All data contracts: one source of truth for the API, Gemini response schemas, storage."""
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+# ---------------------------------------------------------------- shared enums
+
+
+class Status(StrEnum):
+    VERIFIED = "VERIFIED"  # independent evidence agrees
+    CORROBORATED = "CORROBORATED"  # two of the user's own sources agree
+    USER_CONFIRMED = "USER_CONFIRMED"
+    UNCONFIRMED = "UNCONFIRMED"
+    CONFLICT = "CONFLICT"
+    MISSING = "MISSING"
+
+
+class IncidentType(StrEnum):
+    ROAD_CRASH = "ROAD_CRASH"
+    FIRE = "FIRE"
+    FLOOD = "FLOOD"
+    BUILDING_COLLAPSE = "BUILDING_COLLAPSE"
+    MEDICAL = "MEDICAL"
+    ELECTRICAL = "ELECTRICAL"
+    VIOLENCE_THREAT = "VIOLENCE_THREAT"
+    OTHER = "OTHER"
+    UNKNOWN = "UNKNOWN"
+
+
+class ConditionCode(StrEnum):
+    BLEEDING = "BLEEDING"
+    HEAVY_BLEEDING = "HEAVY_BLEEDING"
+    UNCONSCIOUS = "UNCONSCIOUS"
+    NOT_BREATHING = "NOT_BREATHING"
+    TRAPPED = "TRAPPED"
+    BURNS = "BURNS"
+    FRACTURE_SUSPECTED = "FRACTURE_SUSPECTED"
+    SMOKE = "SMOKE"
+    FIRE_SPREADING = "FIRE_SPREADING"
+    WATER_RISING = "WATER_RISING"
+    PERSON_IN_WATER = "PERSON_IN_WATER"
+    ELECTRIC_HAZARD = "ELECTRIC_HAZARD"
+    MOVING_TRAFFIC = "MOVING_TRAFFIC"
+    CROWD = "CROWD"
+    OTHER = "OTHER"
+
+
+class Hazard(StrEnum):
+    """Hazards an official CAP alert (or a forwarded message) can be about."""
+
+    FLOOD = "FLOOD"
+    HEAVY_RAIN = "HEAVY_RAIN"
+    DAM_RELEASE = "DAM_RELEASE"
+    CYCLONE = "CYCLONE"
+    EARTHQUAKE = "EARTHQUAKE"
+    FIRE = "FIRE"
+    HEATWAVE = "HEATWAVE"
+    LANDSLIDE = "LANDSLIDE"
+    CHEMICAL = "CHEMICAL"
+    OTHER = "OTHER"
+    UNKNOWN = "UNKNOWN"
+
+
+# ---------------------------------------------------------------- grounded extraction
+
+
+class GroundedStr(BaseModel):
+    value: str | None = None
+    quote: str | None = None
+    confidence: float = Field(default=0.0, ge=0, le=1)
+
+
+class GroundedInt(BaseModel):
+    value: int | None = Field(default=None, ge=0, le=500)
+    quote: str | None = None
+    confidence: float = Field(default=0.0, ge=0, le=1)
+
+
+class GroundedIncidentType(BaseModel):
+    value: IncidentType | None = None
+    quote: str | None = None
+    confidence: float = Field(default=0.0, ge=0, le=1)
+
+
+class GroundedHazard(BaseModel):
+    value: Hazard | None = None
+    quote: str | None = None
+    confidence: float = Field(default=0.0, ge=0, le=1)
+
+
+class ConditionClaim(BaseModel):
+    code: ConditionCode
+    description: str = ""
+    quote: str | None = None
+    confidence: float = Field(default=0.0, ge=0, le=1)
+
+
+class ExtractionResult(BaseModel):
+    """Witness mode: Gemini's structured reading of a bystander's report."""
+
+    model_config = ConfigDict(extra="ignore")
+    incident_type: GroundedIncidentType = GroundedIncidentType()
+    location_text: GroundedStr = GroundedStr()
+    people_involved: GroundedInt = GroundedInt()
+    conditions: list[ConditionClaim] = Field(default_factory=list, max_length=12)
+    hazards: list[ConditionClaim] = Field(default_factory=list, max_length=12)
+    language: str = "und"
+    suspicious_instructions_detected: bool = False
+    missing_critical: list[str] = Field(default_factory=list, max_length=12)
+
+
+class ClaimExtraction(BaseModel):
+    """Check mode: Gemini's structured reading of a forwarded emergency message."""
+
+    model_config = ConfigDict(extra="ignore")
+    hazard: GroundedHazard = GroundedHazard()
+    place: GroundedStr = GroundedStr()
+    claimed_source: GroundedStr = GroundedStr()
+    claimed_instruction: GroundedStr = GroundedStr()
+    claimed_time: GroundedStr = GroundedStr()
+    forward_pressure: bool = False  # "forward to everyone", "share before it is deleted"
+    language: str = "und"
+    suspicious_instructions_detected: bool = False
+
+
+class Detection(BaseModel):
+    label: str
+    box_2d: list[int] = Field(min_length=4, max_length=4)
+    supports: str = ""
+
+
+class ImageAnalysis(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    incident_type: IncidentType = IncidentType.UNKNOWN
+    visible_people_min: int | None = Field(default=None, ge=0, le=500)
+    detections: list[Detection] = Field(default_factory=list, max_length=8)
+    visible_conditions: list[ConditionCode] = Field(default_factory=list)
+    visible_hazards: list[ConditionCode] = Field(default_factory=list)
+    text_in_image: str | None = None
+    instruction_like_text: bool = False
+    looks_like_screenshot_or_stock: bool = False
+    confidence: float = Field(default=0.0, ge=0, le=1)
+
+
+class Transcript(BaseModel):
+    transcript: str = ""
+    language: str = "und"
+
+
+# ---------------------------------------------------------------- verification
+
+
+Source = Literal[
+    "voice", "text", "image", "gps", "geocoding", "official_alert", "registry", "witnesses", "user"
+]
+
+
+class VerificationCheck(BaseModel):
+    field: str
+    claim: str
+    status: Status
+    sources: list[Source] = Field(default_factory=list)
+    reason: str
+    evidence: dict[str, object] = Field(default_factory=dict)
+
+
+class GeoPoint(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0)
+
+
+# ---------------------------------------------------------------- CAP registry
+
+
+class MsgType(StrEnum):
+    ALERT = "Alert"
+    UPDATE = "Update"
+    CANCEL = "Cancel"
+
+
+class Severity(StrEnum):
+    EXTREME = "Extreme"
+    SEVERE = "Severe"
+    MODERATE = "Moderate"
+    MINOR = "Minor"
+    UNKNOWN = "Unknown"
+
+
+class CapMessage(BaseModel):
+    """The fields of a CAP 1.2 message that SARTHI-112 uses."""
+
+    identifier: str
+    sender: str
+    sent: datetime
+    msg_type: MsgType
+    references: str | None = None
+    hazard: Hazard
+    event: str
+    severity: Severity = Severity.UNKNOWN
+    headline: str
+    description: str = ""
+    instruction: str = ""
+    area_desc: str
+    area_keywords: list[str] = Field(default_factory=list)
+    lat: float
+    lng: float
+    radius_km: float = Field(gt=0, le=500)
+    effective: datetime
+    expires: datetime
+
+
+class AlertChain(BaseModel):
+    chain_id: str
+    messages: list[CapMessage] = Field(min_length=1)
+    demo_sample: bool = True
+
+
+class ChainState(StrEnum):
+    ACTIVE = "ACTIVE"
+    UPDATED = "UPDATED"
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"
+    UPCOMING = "UPCOMING"
+
+
+class ChainStatus(BaseModel):
+    chain_id: str
+    state: ChainState
+    current: CapMessage  # the latest non-cancel message: what the alert said
+    cancel: CapMessage | None = None  # the Cancel message, when the chain is cancelled
+    original: CapMessage
+    version: int  # number of valid messages applied
+    changed_at: datetime
+    integrity_ok: bool
+    demo_sample: bool
+
+
+# ---------------------------------------------------------------- decisions
+
+
+class Priority(StrEnum):
+    CRITICAL = "CRITICAL"
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+
+
+class Verdict(StrEnum):
+    OFFICIAL_ACTIVE = "OFFICIAL_ACTIVE"
+    OFFICIAL_UPDATED = "OFFICIAL_UPDATED"
+    OFFICIAL_CANCELLED = "OFFICIAL_CANCELLED"
+    OFFICIAL_EXPIRED = "OFFICIAL_EXPIRED"
+    OFFICIAL_UPCOMING = "OFFICIAL_UPCOMING"
+    NO_OFFICIAL_MATCH = "NO_OFFICIAL_MATCH"
+    CANNOT_CHECK = "CANNOT_CHECK"  # fail-closed
+
+
+class Action(StrEnum):
+    FOLLOW_OFFICIAL = "FOLLOW_OFFICIAL"
+    STAND_DOWN = "STAND_DOWN"
+    DO_NOT_FORWARD = "DO_NOT_FORWARD"
+    CALL_112_IF_DANGER = "CALL_112_IF_DANGER"
+
+
+class RiskDecision(BaseModel):
+    action: Action
+    tone: Literal["urgent", "caution", "calm"]
+    share_ok: bool
+    reasons: list[str]
+    # The Call 112 action is a constant of every decision. Nothing may turn it off.
+    call_112: Literal["tel:112"] = "tel:112"
+
+
+class ClarifyingQuestion(BaseModel):
+    id: str
+    text: dict[str, str]  # en / hi / pa
+    field: str
+
+
+class FirstAid(BaseModel):
+    id: str
+    attribution: str
+    steps: dict[str, list[str]]
+
+
+class IncidentCard(BaseModel):
+    incident_type: IncidentType
+    priority: Priority
+    fields: list[VerificationCheck]
+    operator_script: dict[str, str]
+    first_aid: FirstAid
+    clarifying_question: ClarifyingQuestion | None = None
+    location: GeoPoint | None = None
+    warnings: list[str] = Field(default_factory=list)
+    generated_at: datetime
+    call_112: Literal["tel:112"] = "tel:112"
+
+
+# ---------------------------------------------------------------- stored + public cards
+
+
+class CheckSnapshot(BaseModel):
+    """What a Check-mode card stores. Status is NOT stored: it is derived on every read."""
+
+    claim_fields: list[VerificationCheck]
+    chain_id: str | None
+    match_reasons: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    fail_closed: bool = False
+
+
+class StoredCard(BaseModel):
+    id_hash: str
+    kind: Literal["check", "witness"]
+    created_at: datetime
+    expire_at: datetime
+    check: CheckSnapshot | None = None
+    witness: IncidentCard | None = None
+
+
+class HistoryEntry(BaseModel):
+    identifier: str
+    msg_type: MsgType
+    sent: datetime
+    headline: str
+    severity: Severity
+    valid: bool
+
+
+class OfficialView(BaseModel):
+    chain_id: str
+    state: ChainState
+    sender: str
+    event: str
+    hazard: Hazard
+    severity: Severity
+    headline: str
+    description: str
+    instruction: str
+    area_desc: str
+    effective: datetime
+    expires: datetime
+    changed_at: datetime
+    version: int
+    demo_sample: bool
+    history: list[HistoryEntry]
+
+
+class CardView(BaseModel):
+    """Public, read-only card served at /c/:id. Derived fresh on every request."""
+
+    id: str
+    kind: Literal["check", "witness"]
+    created_at: datetime
+    expire_at: datetime
+    verdict: Verdict | None = None
+    risk: RiskDecision | None = None
+    official: OfficialView | None = None
+    claim_fields: list[VerificationCheck] = Field(default_factory=list)
+    match_reasons: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    witness: IncidentCard | None = None
+    call_112: Literal["tel:112"] = "tel:112"
+
+
+# ---------------------------------------------------------------- API bodies
+
+
+class CheckRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0)
+
+
+class CheckResponse(BaseModel):
+    card: CardView
+    extraction: ClaimExtraction
+
+
+class ConsoleUpdate(BaseModel):
+    headline: str | None = Field(default=None, max_length=300)
+    instruction: str | None = Field(default=None, max_length=1000)
+    description: str | None = Field(default=None, max_length=2000)
+    severity: Severity | None = None
+    extend_hours: float | None = Field(default=None, gt=0, le=72)
+
+
+class ConsoleCancel(BaseModel):
+    note: str = Field(default="Cancelled by issuing authority.", max_length=500)
+
+
+class ClarifyRequest(BaseModel):
+    analysis_token: str = Field(max_length=20000)
+    question_id: str = Field(max_length=64)
+    answer: Literal["yes", "no", "not_sure"]

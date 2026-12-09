@@ -1,5 +1,104 @@
-"""console routes."""
+"""Issuing-authority console: list alert chains, issue UPDATE or CANCEL. Bearer-token protected."""
 
-from fastapi import APIRouter
+from datetime import timedelta
 
-router = APIRouter()
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.domain.cards import official_view
+from app.domain.registry import derive_status
+from app.domain.seed import seed_registry
+from app.repo import Repo, get_repo, now_utc
+from app.schemas import (
+    AlertChain,
+    ChainState,
+    ConsoleCancel,
+    ConsoleUpdate,
+    MsgType,
+    OfficialView,
+)
+from app.security import require_console
+
+router = APIRouter(prefix="/console", dependencies=[Depends(require_console)])
+
+
+async def _load(repo: Repo, chain_id: str) -> AlertChain:
+    chain = await repo.get_chain(chain_id)
+    if chain is None:
+        raise HTTPException(status_code=404, detail="Not found.")
+    return chain
+
+
+def _view(chain: AlertChain) -> OfficialView:
+    now = now_utc()
+    status = derive_status(chain, now)
+    if status is None:
+        raise HTTPException(status_code=409, detail="Chain has no valid alert.")
+    return official_view(chain, status, now)
+
+
+@router.get("/chains")
+async def list_chains(repo: Repo = Depends(get_repo)) -> list[OfficialView]:
+    now = now_utc()
+    views = []
+    for chain in await repo.list_chains():
+        status = derive_status(chain, now)
+        if status is not None:
+            views.append(official_view(chain, status, now))
+    return sorted(views, key=lambda v: v.changed_at, reverse=True)
+
+
+@router.post("/chains/{chain_id}/update")
+async def update_chain(
+    chain_id: str, body: ConsoleUpdate, repo: Repo = Depends(get_repo)
+) -> OfficialView:
+    chain = await _load(repo, chain_id)
+    now = now_utc()
+    status = derive_status(chain, now)
+    if status is None or status.state is ChainState.CANCELLED:
+        raise HTTPException(status_code=409, detail="Alert is cancelled.")
+    cur = status.current
+    expires = max(cur.expires, now) + timedelta(hours=body.extend_hours or 0)
+    if expires <= now:
+        expires = now + timedelta(hours=6)
+    msg = cur.model_copy(
+        update={
+            "identifier": f"{status.original.identifier}-v{len(chain.messages) + 1}",
+            "sent": now,
+            "msg_type": MsgType.UPDATE,
+            "references": cur.identifier,
+            "effective": now,
+            "expires": expires,
+            **body.model_dump(exclude_none=True, exclude={"extend_hours"}),
+        }
+    )
+    return _view(await repo.append_message(chain_id, msg))
+
+
+@router.post("/chains/{chain_id}/cancel")
+async def cancel_chain(
+    chain_id: str, body: ConsoleCancel, repo: Repo = Depends(get_repo)
+) -> OfficialView:
+    chain = await _load(repo, chain_id)
+    now = now_utc()
+    status = derive_status(chain, now)
+    if status is None or status.state is ChainState.CANCELLED:
+        raise HTTPException(status_code=409, detail="Alert is already cancelled.")
+    cur = status.current
+    msg = cur.model_copy(
+        update={
+            "identifier": f"{status.original.identifier}-v{len(chain.messages) + 1}",
+            "sent": now,
+            "msg_type": MsgType.CANCEL,
+            "references": cur.identifier,
+            "headline": f"Cancelled: {status.original.headline}",
+            "instruction": body.note,
+            "effective": now,
+        }
+    )
+    return _view(await repo.append_message(chain_id, msg))
+
+
+@router.post("/reset")
+async def reset(repo: Repo = Depends(get_repo)) -> dict[str, int]:
+    """Restore the demo sample registry (for repeatable demos)."""
+    return {"chains": await seed_registry(repo, now_utc(), force=True)}

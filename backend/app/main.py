@@ -2,6 +2,8 @@
 
 import time
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import structlog
@@ -12,17 +14,36 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
+from app.domain.seed import seed_registry
 from app.logs import configure_logging
+from app.repo import get_repo, now_utc
 from app.routers import cards, check, console, health, witness
 from app.security import SecurityHeadersMiddleware, limiter
 
 log = structlog.get_logger()
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if get_settings().seed_demo_data:
+        try:
+            seeded = await seed_registry(get_repo(), now_utc())
+            log.info("registry_seeded", chains=seeded)
+        except Exception as exc:  # never block startup on the demo seed
+            log.error("registry_seed_failed", error_type=type(exc).__name__)
+    yield
+
+
 def create_app() -> FastAPI:
     configure_logging()
     settings = get_settings()
-    app = FastAPI(title="SARTHI-112", version=settings.version, docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="SARTHI-112",
+        version=settings.version,
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
     app.state.limiter = limiter
 
     @app.middleware("http")
