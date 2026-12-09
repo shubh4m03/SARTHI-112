@@ -55,6 +55,75 @@ describe('Check page', () => {
   })
 })
 
+describe('Check page: dispatch form', () => {
+  it('numbers the steps and a dropped text file fills the message box (nothing is uploaded)', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    renderPage(<Check />, '/check', '/check')
+    const steps = screen.getByTestId('step-list')
+    expect(within(steps).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['01Paste or upload', '02Review', '03Result'])
+    expect(within(steps).getByText('Paste or upload').closest('li')).toHaveAttribute('aria-current', 'step')
+    const file = new File(['Dam gates opened, leave Nangal now'], 'notice.txt', { type: 'text/plain' })
+    await user.upload(screen.getByLabelText(/drop a photo of a printed notice/), file)
+    expect(await screen.findByDisplayValue('Dam gates opened, leave Nangal now')).toBeInTheDocument()
+    expect(screen.getByTestId('upload-note')).toHaveTextContent('The text from the file is in the box above')
+    expect(within(steps).getByText('Review').closest('li')).toHaveAttribute('aria-current', 'step')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expectCall112()
+  })
+
+  it('an error is an alert with an SVG glyph, never an emoji', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 500 })))
+    const user = userEvent.setup()
+    renderPage(<Check />, '/check', '/check')
+    await user.type(screen.getByLabelText('Paste the forwarded message'), 'flood')
+    await user.click(screen.getByRole('button', { name: 'Check this message' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(alert.textContent).not.toMatch(/[☀-➿]/u)
+  })
+})
+
+describe('Card ticket', () => {
+  it('shows the verdict as a stamp, a mono ID, the validity countdown and footnoted evidence', async () => {
+    const card = makeCard({ expire_at: new Date(Date.now() + 5 * 3_600_000).toISOString(), created_at: new Date().toISOString() })
+    const { container } = render(
+      <I18nProvider>
+        <CardBody card={card} changedAt={null} />
+      </I18nProvider>,
+    )
+    const ticket = screen.getByTestId('card-ticket')
+    expect(ticket).toHaveAttribute('data-status', 'VERIFIED')
+    expect(within(ticket).getByTestId('stamp')).toHaveTextContent('Official alert active')
+    expect(within(ticket).getByText(card.id)).toBeInTheDocument()
+    expect(screen.getByTestId('card-countdown')).toHaveTextContent(/Card valid for 4h 5\dm|Card valid for 5h 00m/)
+    // The hazard claim cites the official bulletin; the note links back to it.
+    const ref = container.querySelector('a[href="#note-claim-hazard"]')!
+    expect(ref).toHaveTextContent('1')
+    const note = container.querySelector('#note-claim-hazard')!
+    expect(note).toHaveTextContent('Bulletin')
+    expect(note).toHaveTextContent('Flood warning: Sutlej rising near Ludhiana')
+    expect(note.querySelector('a[href="#ref-claim-hazard"]')).not.toBeNull()
+    // A claim with no source has no citation.
+    expect(container.querySelector('#note-claim-claimed_source')).toBeNull()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('a revocation stamps REVOKED with its own words and nothing animates on Call 112', () => {
+    render(
+      <I18nProvider>
+        <CardBody card={cancelledCard()} changedAt={Date.now()} />
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('card-ticket')).toHaveAttribute('data-status', 'REVOKED')
+    const stamp = within(screen.getByTestId('verdict-stamp')).getByTestId('stamp')
+    expect(stamp).toHaveAttribute('data-status', 'REVOKED')
+    expect(stamp).not.toHaveAttribute('data-animated')
+    expect(stamp).toHaveTextContent('Cancelled')
+  })
+})
+
 describe('Card page', () => {
   it('renders the card with Call 112 and no axe violations', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(makeCard(), { etag: '"e1"' })))
@@ -158,13 +227,13 @@ describe('Card page', () => {
 
 describe('Status badges', () => {
   it.each([
-    ['VERIFIED', 'Verified', '✓'],
-    ['CORROBORATED', 'Corroborated', '◎'],
-    ['USER_CONFIRMED', 'You confirmed', '👤'],
-    ['UNCONFIRMED', 'Unconfirmed', '?'],
-    ['CONFLICT', 'Conflict', '⚠'],
-    ['MISSING', 'Missing', '—'],
-  ] as const)('%s has text and symbol, not colour alone', (status, text, symbol) => {
+    ['VERIFIED', 'Verified', 'check'],
+    ['CORROBORATED', 'Corroborated', 'double'],
+    ['USER_CONFIRMED', 'You confirmed', 'person'],
+    ['UNCONFIRMED', 'Unconfirmed', 'question'],
+    ['CONFLICT', 'Conflict', 'alert'],
+    ['MISSING', 'Missing', 'dash'],
+  ] as const)('%s has text and its own SVG glyph, not colour alone', (status, text, glyph) => {
     render(
       <I18nProvider>
         <StatusBadge status={status} />
@@ -172,7 +241,9 @@ describe('Status badges', () => {
     )
     const badge = screen.getByTestId('status-badge')
     expect(badge).toHaveTextContent(text)
-    expect(badge).toHaveTextContent(symbol)
+    // Live Bulletin: status glyphs are SVG stamps (no emoji); each status has its own shape.
+    expect(badge).toHaveAttribute('data-glyph', glyph)
+    expect(badge.querySelector('svg[aria-hidden="true"] path')).not.toBeNull()
   })
 })
 

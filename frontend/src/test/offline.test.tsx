@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
+import { resetAppConfigCache } from '@/components/bulletin/useAppConfig'
 import { NotifyContacts } from '@/components/NotifyContacts'
 import NUMBERS from '@/data/offline_numbers.json'
 import { loadContacts, saveContacts } from '@/lib/contacts'
@@ -292,5 +293,43 @@ describe('Privacy', () => {
       for (const args of spy.mock.calls) for (const s of secrets) expect(JSON.stringify(args)).not.toContain(s)
     }
     vi.unstubAllGlobals()
+  })
+})
+
+describe('Mesh mode on /offline', () => {
+  afterEach(() => {
+    resetAppConfigCache()
+    vi.unstubAllGlobals()
+  })
+
+  it('is hidden when the backend reports no APK', async () => {
+    resetAppConfigCache()
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ android_apk: null }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderOffline()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/app-config', {}))
+    expect(screen.queryByTestId('mesh-block')).toBeNull()
+  })
+
+  it('shows the download, labels, full SHA-256 and attribution when configured', async () => {
+    resetAppConfigCache()
+    const SHA = 'b'.repeat(64)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ android_apk: { url: 'https://example.org/sarthi.apk', sha256: SHA } }), { status: 200 }),
+      ),
+    )
+    const { container } = renderOffline()
+    const block = await screen.findByTestId('mesh-block')
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('Pass verified cards phone-to-phone over Bluetooth')
+    const dl = within(block).getByTestId('mesh-download')
+    expect(dl).toHaveAttribute('href', 'https://example.org/sarthi.apk')
+    expect(dl).toHaveAttribute('rel', 'noopener')
+    expect(within(block).getByTestId('mesh-sha')).toHaveTextContent(`SHA-256: ${SHA}`)
+    expect(block).toHaveTextContent(
+      'SARTHI-112 Mesh is built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon to relay and verify SARTHI-112 cards.',
+    )
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

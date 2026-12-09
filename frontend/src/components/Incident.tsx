@@ -1,25 +1,51 @@
-import { Copy, Share2, Square, Volume2 } from 'lucide-react'
+import { Copy, Share2, Square, TriangleAlert, Volume2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { StatusBadge } from '@/components/Status'
+import { statusStripe } from '@/components/bulletin/Stamp'
+import { checkStamp } from '@/components/witness/ui'
 import { Button } from '@/components/ui/button'
 import type { FirstAid, IncidentCard, Priority, VerificationCheck } from '@/lib/api'
 import type { Lang } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { fieldLabel, fieldValue, useW } from '@/lib/witnessStrings'
 
-const PRIORITY_STYLE: Record<Priority, { symbol: string; cls: string }> = {
-  CRITICAL: { symbol: '!!', cls: 'border-st-conflict text-st-conflict' },
-  HIGH: { symbol: '!', cls: 'border-st-unconfirmed text-st-unconfirmed' },
-  MEDIUM: { symbol: '•', cls: 'border-st-missing text-st-missing' },
+// Priority glyphs are SVG bars (three, two, one), never typed symbols: shape + words + colour.
+const PRIORITY_STYLE: Record<Priority, { bars: number; cls: string }> = {
+  CRITICAL: { bars: 3, cls: 'border-st-conflict text-st-conflict' },
+  HIGH: { bars: 2, cls: 'border-st-unconfirmed text-st-unconfirmed' },
+  MEDIUM: { bars: 1, cls: 'border-st-neutral text-st-neutral' },
 }
 
-/** Priority shown as symbol + text + colour. */
+function PriorityGlyph({ bars }: { bars: number }) {
+  return (
+    <svg viewBox="0 0 18 18" aria-hidden="true" className="size-[1.1em] shrink-0">
+      {[0, 1, 2].map((i) => (
+        <rect
+          key={i}
+          x={1 + i * 6}
+          y={12 - i * 5}
+          width="4"
+          height={5 + i * 5}
+          fill={i < bars ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          strokeWidth="1"
+        />
+      ))}
+    </svg>
+  )
+}
+
+/** Priority shown as a ruled tag: bar glyph + text + colour. */
 export function PriorityChip({ priority }: { priority: Priority }) {
   const { w, wk } = useW()
   const s = PRIORITY_STYLE[priority]
   return (
-    <p data-testid="priority-chip" className={cn('inline-flex items-center gap-2 rounded-full border-2 bg-surface px-3 py-1 font-semibold', s.cls)}>
-      <span aria-hidden="true">{s.symbol}</span>
+    <p
+      data-testid="priority-chip"
+      data-priority={priority}
+      className={cn('inline-flex items-center gap-2 rounded-[2px] border-2 bg-surface px-3 py-1 text-sm font-semibold uppercase tracking-[0.08em]', s.cls)}
+    >
+      <PriorityGlyph bars={s.bars} />
       {w('priority')}: {wk(`priority_${priority}`, priority)}
     </p>
   )
@@ -42,21 +68,27 @@ export function FieldRows({
         const value = fieldValue(f.field, f.claim, wk)
         const inner = (
           <>
-            <span className="font-semibold">{fieldLabel(f.field, wk)}</span>
-            {value && <span>{value}</span>}
+            <span className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-muted">
+              {fieldLabel(f.field, wk)}
+            </span>
+            {value && <span className="font-serif text-xl leading-tight text-ink">{value}</span>}
             <StatusBadge status={f.status} />
-            <span className="w-full text-sm text-ink-soft" lang="en">
+            <span className="w-full border-t border-rule pt-1.5 text-sm text-body" lang="en">
               {f.reason}
             </span>
           </>
         )
-        const cls = 'flex w-full flex-wrap items-center gap-2 rounded-lg border border-line bg-surface p-3 text-left'
+        // Each row is a small story: 1.5px ink border, 8px status-coloured left stripe, 2px radius.
+        const cls = cn(
+          'flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[2px] border-[1.5px] border-l-8 border-ink bg-surface px-4 py-3 text-left',
+          statusStripe(checkStamp(f.status)),
+        )
         return (
           <li key={f.field} data-field={f.field}>
             {onSelect ? (
               <button
                 type="button"
-                className={cn(cls, 'min-h-12 hover:bg-paper-deep')}
+                className={cn(cls, 'min-h-12 hover:bg-paper-deep', selected === f.field && 'bg-paper-deep')}
                 aria-expanded={selected === f.field}
                 aria-controls="evidence-panel"
                 onClick={() => onSelect(f)}
@@ -139,8 +171,8 @@ export function ScriptPanel({
   }
 
   return (
-    <section aria-labelledby="script-h" className="grid gap-3 rounded-xl border-2 border-ink bg-surface p-4">
-      <h2 id="script-h" className="font-serif text-xl font-semibold">
+    <section aria-labelledby="script-h" className="grid gap-3 rounded-[2px] border-2 border-ink bg-surface p-[18px]">
+      <h2 id="script-h" className="font-serif text-act font-normal text-ink">
         {w('tellOperator')}
       </h2>
       <fieldset className="flex flex-wrap gap-2">
@@ -153,8 +185,8 @@ export function ScriptPanel({
             onClick={() => setLang(l)}
             lang={l}
             className={cn(
-              'min-h-12 rounded-lg border-2 px-3 font-semibold',
-              lang === l ? 'border-ink bg-ink text-paper' : 'border-line bg-surface',
+              'min-h-12 rounded-[2px] border-2 px-3 font-semibold',
+              lang === l ? 'border-ink bg-ink text-paper' : 'border-ink bg-surface text-ink hover:bg-paper-deep',
             )}
           >
             {l === 'en' ? 'English' : l === 'hi' ? 'हिंदी' : 'ਪੰਜਾਬੀ'}
@@ -165,16 +197,16 @@ export function ScriptPanel({
         {text}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={speak} size={speakForMe ? 'lg' : 'md'}>
+        <Button onClick={speak} size={speakForMe ? 'lg' : 'md'} className="border-2 border-ink">
           {speaking ? <Square aria-hidden="true" className="size-5" /> : <Volume2 aria-hidden="true" className="size-5" />}
           {speaking ? w('stop') : speakForMe ? w('playSpeaker') : w('readAloud')}
         </Button>
-        <Button variant="outline" onClick={copy}>
+        <Button variant="outline" className="border-2" onClick={copy}>
           <Copy aria-hidden="true" className="size-5" />
           {w('copy')}
         </Button>
         {!readOnly && (
-          <Button variant="outline" onClick={share}>
+          <Button variant="outline" className="border-2" onClick={share}>
             <Share2 aria-hidden="true" className="size-5" />
             {w('shareText')}
           </Button>
@@ -188,16 +220,18 @@ export function ScriptPanel({
 export function FirstAidCard({ aid }: { aid: FirstAid }) {
   const { w, lang } = useW()
   return (
-    <section aria-labelledby="aid-h" className="grid gap-2 rounded-xl border border-line bg-surface p-4">
-      <h2 id="aid-h" className="font-serif text-xl font-semibold">
+    <section aria-labelledby="aid-h" className="grid gap-2 rounded-[2px] border-2 border-ink bg-surface p-[18px]">
+      <h2 id="aid-h" className="font-serif text-act font-normal text-ink">
         {w('firstAid')}
       </h2>
-      <ol className="list-decimal grid gap-1 pl-6 text-lg" lang={lang}>
+      <ol className="list-decimal border-t border-ink pl-7 text-[15px] text-body marker:font-mono marker:text-xs marker:text-muted" lang={lang}>
         {aid.steps[lang].map((s) => (
-          <li key={s}>{s}</li>
+          <li key={s} className="border-b border-rule py-[7px] pl-1">
+            {s}
+          </li>
         ))}
       </ol>
-      <p className="text-sm text-ink-soft" lang={lang}>
+      <p className="text-xs text-muted" lang={lang}>
         {aid.attribution[lang]}
       </p>
     </section>
@@ -214,19 +248,25 @@ export function Warnings({ codes }: { codes: string[] }) {
   const notes = codes.filter((c) => !ALERT_WARNINGS.has(c))
   return (
     <section aria-labelledby="warn-h" className="grid gap-2">
-      <h2 id="warn-h" className="font-serif text-lg font-semibold">
+      <h2 id="warn-h" className="label-caps border-t border-ink pt-2 text-muted">
         {w('warnings')}
       </h2>
       {alerts.map((c) => (
-        <p key={c} role="alert" className="rounded-lg border-2 border-st-conflict bg-surface p-3 font-semibold text-st-conflict">
-          <span aria-hidden="true">⚠ </span>
+        <p
+          key={c}
+          role="alert"
+          className="flex items-start gap-2 rounded-[2px] border-2 border-ink border-l-8 border-l-st-conflict bg-surface p-4 font-semibold text-ink"
+        >
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-st-conflict" />
           {wk(`warn_${c}`, c)}
         </p>
       ))}
       {notes.length > 0 && (
-        <ul className="list-disc pl-6">
+        <ul className="grid border-t border-rule">
           {notes.map((c) => (
-            <li key={c}>{wk(`warn_${c}`, c)}</li>
+            <li key={c} className="border-b border-rule py-[7px] text-[15px] text-body">
+              {wk(`warn_${c}`, c)}
+            </li>
           ))}
         </ul>
       )}
@@ -241,13 +281,13 @@ export function WitnessCardSection({ card, expireAt }: { card: IncidentCard; exp
   const loc = card.location
   return (
     <div className="grid gap-5">
-      <p className="text-ink-soft">{w('responderNote')}</p>
+      <p className="text-muted">{w('responderNote')}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <p className="font-serif text-2xl font-semibold">{wk(`type_${card.incident_type}`, card.incident_type)}</p>
+        <p className="font-serif text-story text-ink">{wk(`type_${card.incident_type}`, card.incident_type)}</p>
         <PriorityChip priority={card.priority} />
       </div>
       <section aria-labelledby="rows-h" className="grid gap-2">
-        <h2 id="rows-h" className="font-serif text-lg font-semibold">
+        <h2 id="rows-h" className="label-caps border-t border-ink pt-2 text-muted">
           {w('whatWeChecked')}
         </h2>
         <FieldRows fields={card.fields} />
@@ -264,7 +304,7 @@ export function WitnessCardSection({ card, expireAt }: { card: IncidentCard; exp
         </a>
       )}
       <FirstAidCard aid={card.first_aid} />
-      <p className="text-sm text-ink-soft">
+      <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted">
         {w('expiresAt')}: <time dateTime={expireAt}>{fmt.format(new Date(expireAt))}</time>
       </p>
     </div>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#14213d" />
+    <meta name="theme-color" content="#14161a" />
     <link rel="stylesheet" href="/shell.css" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SARTHI-112" />
@@ -23,37 +23,71 @@
     <!-- Static page: works with JavaScript disabled and offline. With JavaScript, the app replaces it
          with the full offline page (first aid, saved cards, emergency contacts). -->
     <div id="root"><div class="static-shell">
-      <header class="shell-header">
-        <a class="shell-brand" href="/">SARTHI-112</a>
-        <a class="shell-sos" href="tel:112">Call 112</a>
+      <a class="skip" href="#main">Skip to content</a>
+      <header>
+      <div class="util">
+        <div class="wrap">
+          <nav aria-label="Primary"><a href="/">Bulletin</a><a href="/witness">Witness</a><a href="/check">Check a message</a><a href="/offline" aria-current="page">Offline help</a></nav>
+          <a class="shell-sos call" href="tel:112"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call 112</a>
+        </div>
+      </div>
+      <div class="mast mast-compact">
+        <div class="wrap">
+          <p class="title"><a href="/">SARTHI-112 <em>Live&nbsp;Bulletin</em></a></p>
+          <p class="edition"><span><span class="live-dot" aria-hidden="true"></span><b>Static edition</b></span><span>Every status re-verified on view</span></p>
+        </div>
+      </div>
       </header>
-      <noscript><p class="shell-noscript">SARTHI-112 needs JavaScript for analysis. In an emergency call 112 now.</p></noscript>
-      <main>
-        <h1>Offline help</h1>
-        <p class="shell-lead">No internet? You can still call. Calls to 112 work without balance on most phones.</p>
-        <p><a class="shell-sos shell-sos-big" href="tel:112">Call 112</a></p>
-        <section aria-labelledby="numbers-heading">
-          <h2 id="numbers-heading">Emergency numbers in India</h2>
-          <p>Verify locally: numbers and coverage differ by state.</p>
-          <ul class="shell-numbers">
-            <li><a href="tel:112">112</a> National emergency number: police, fire and ambulance</li>
-            <li><a href="tel:100">100</a> Police</li>
-            <li><a href="tel:101">101</a> Fire</li>
-            <li><a href="tel:108">108</a> Ambulance (in most states)</li>
-            <li><a href="tel:1070">1070</a> State disaster control room</li>
-            <li><a href="tel:0111078">011-1078</a> NDMA control room (landline)</li>
-            <li><a href="tel:1098">1098</a> Child helpline</li>
-          </ul>
-        </section>
-        <section aria-labelledby="shortcut-heading">
-          <h2 id="shortcut-heading">Phone panic shortcuts</h2>
-          <ul>
-            <li>Smartphone: press the power button 3 times quickly. On many Android phones it is 5 times. Check the Emergency SOS setting on your phone.</li>
-            <li>Feature phone: long-press 5 or 9.</li>
-          </ul>
-        </section>
-        <p><a href="/">Back to SARTHI-112</a></p>
+      <main id="main" class="wrap">
+        <noscript><p><span class="shell-noscript">SARTHI-112 needs JavaScript for analysis. In an emergency call 112 now.</span></p></noscript>
+        <div class="grid">
+          <section class="col-main" aria-label="Offline help">
+            <p class="label"><span class="n">01</span> Offline · No internet needed</p>
+            <article class="lead">
+              <h1>Offline help</h1>
+              <p class="dek">No internet? You can still call. Calls to 112 work without balance on most phones.</p>
+              <p><a class="shell-sos shell-sos-big" href="tel:112"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call 112</a></p>
+            </article>
+            <section class="ruled" aria-labelledby="shortcut-heading">
+              <h2 id="shortcut-heading" class="label"><span class="n">02</span> Phone panic shortcuts</h2>
+              <ul>
+                <li>Smartphone: press the power button 3 times quickly. On many Android phones it is 5 times. Check the Emergency SOS setting on your phone.</li>
+                <li>Feature phone: long-press 5 or 9.</li>
+              </ul>
+            </section>
+            <p class="back"><a href="/">Back to SARTHI-112</a></p>
+          </section>
+          <div class="col-side">
+            <section class="nums" aria-labelledby="numbers-heading">
+              <h2 id="numbers-heading" class="label"><span class="n">03</span> Emergency numbers in India</h2>
+          <table>
+            <tr><td><a href="tel:112">National emergency number</a></td><td>112</td></tr>
+            <tr><td><a href="tel:100">Police</a></td><td>100</td></tr>
+            <tr><td><a href="tel:101">Fire</a></td><td>101</td></tr>
+            <tr><td><a href="tel:108">Ambulance (most states)</a></td><td>108</td></tr>
+            <tr><td><a href="tel:1070">State disaster control room</a></td><td>1070</td></tr>
+            <tr><td><a href="tel:0111078">NDMA control room (landline)</a></td><td>011-1078</td></tr>
+            <tr><td><a href="tel:1098">Child helpline</a></td><td>1098</td></tr>
+          </table>
+          <p class="fine">Verify locally: numbers and coverage differ by state. No alert does not mean safe.</p>
+            </section>
+            <!--MESH_BLOCK-->
+          </div>
+        </div>
       </main>
+      <div class="wrap">
+        <section class="principle" aria-label="How SARTHI-112 decides">
+          <div><p class="k">I · GEMINI</p><p class="v">understands the chaos</p></div>
+          <div><p class="k">II · EVIDENCE</p><p class="v">verifies every claim</p></div>
+          <div><p class="k">III · RULES</p><p class="v">decide the action</p></div>
+          <div><p class="k">IV · HUMANS</p><p class="v">act. Status stays live.</p></div>
+        </section>
+        <footer>SARTHI-112 · No sign-in · Photos &amp; voice processed once, never stored · Demo authorities are simulated</footer>
+      </div>
+      <nav class="bottom" aria-label="Emergency actions">
+        <a class="shell-sos b112" href="tel:112">Call 112</a>
+        <a class="brep" href="/witness">Report</a>
+      </nav>
     </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

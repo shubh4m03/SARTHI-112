@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
+import { resetAppConfigCache } from '@/components/bulletin/useAppConfig'
 import type { CardView } from '@/lib/api'
 import { getSavedCard, saveCard } from '@/lib/savedCards'
 import { POLL_MS } from '@/lib/useLiveCard'
@@ -197,5 +198,80 @@ describe('contradiction reason and new hazard', () => {
     })
     renderBody(card)
     expect(screen.getByText('Epidemic / disease outbreak')).toBeInTheDocument()
+  })
+})
+
+describe('card ticket in the Live Bulletin look', () => {
+  it('has a status stripe, the checks list from the official alert, and a ticking validity clock', () => {
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <CardBody card={makeCard()} changedAt={null} />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    const ticket = screen.getByTestId('card-ticket')
+    expect(ticket).toHaveClass('ticket-mask', 'border-l-st-verified')
+    const checks = within(screen.getByTestId('card-checks')).getAllByRole('listitem')
+    expect(checks.map((li) => li.querySelector('b')?.textContent)).toEqual(['AUTHORITY', 'AREA', 'LATEST'])
+    expect(checks[0]).toHaveTextContent('Punjab SDMA (demo sample)')
+    expect(checks[2]).toHaveTextContent('v1')
+    expect(screen.getByTestId('card-countdown')).toHaveTextContent(/\d\d:\d\d:\d\d/)
+  })
+
+  it('a card with no official match has no checks list', () => {
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <CardBody card={makeCard({ verdict: 'NO_OFFICIAL_MATCH', official: null })} changedAt={null} />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    expect(screen.getByTestId('card-ticket')).toHaveClass('border-l-st-unconfirmed')
+    expect(screen.queryByTestId('card-checks')).toBeNull()
+  })
+
+  it('the mesh note never adds a request while the card loads and polls', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(makeCard(), { etag: '"e1"' })))
+    vi.stubGlobal('fetch', fetchMock)
+    open()
+    await screen.findByTestId('verdict-stamp')
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/app-config')
+    expect(screen.queryByTestId('mesh-line')).toBeNull()
+  })
+})
+
+describe('card page mesh note', () => {
+  it('asks /api/app-config only once its spot is near the viewport, and shows the APK with its full hash', async () => {
+    resetAppConfigCache()
+    const SHA = 'a'.repeat(64)
+    let notify: ((entries: { isIntersecting: boolean }[]) => void) | null = null
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+          notify = cb
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const fetchMock = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve(
+        url === '/api/app-config'
+          ? jsonResponse({ android_apk: { url: 'https://example.org/sarthi.apk', sha256: SHA } })
+          : jsonResponse(makeCard(), { etag: '"e1"' }),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    open()
+    await screen.findByTestId('verdict-stamp')
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/api/app-config')
+    act(() => notify?.([{ isIntersecting: true }]))
+    const line = await screen.findByTestId('mesh-line')
+    expect(within(line).getByTestId('mesh-download')).toHaveAttribute('href', 'https://example.org/sarthi.apk')
+    expect(within(line).getByTestId('mesh-sha')).toHaveTextContent(`SHA-256: ${SHA}`)
+    expect(line).toHaveTextContent('SARTHI-112 Mesh is built on protestchat')
+    resetAppConfigCache()
   })
 })

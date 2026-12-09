@@ -1,28 +1,34 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { SectionLabel, Stamp, statusStripe, type StampStatus } from '@/components/bulletin'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Input, Label, Textarea } from '@/components/ui/input'
 import { ApiError, consoleApi, type ChainState, type OfficialView, type Severity } from '@/lib/api'
 
-// Issuing-authority console (demo). English only: it is an operator tool, not a public screen.
+// SIMULATED issuing-authority console (demo). English only: it is an operator tool, not a public screen.
 
 const TOKEN_KEY = 'consoleToken'
 const SEVERITIES: Severity[] = ['Extreme', 'Severe', 'Moderate', 'Minor']
 
-const STATE_STYLE: Record<ChainState, { symbol: string; cls: string }> = {
-  ACTIVE: { symbol: '✓', cls: 'text-st-verified border-st-verified' },
-  UPDATED: { symbol: '↻', cls: 'text-st-user border-st-user' },
-  CANCELLED: { symbol: '⊘', cls: 'text-st-cancelled border-st-cancelled' },
-  EXPIRED: { symbol: '⌛', cls: 'text-st-missing border-st-missing' },
-  UPCOMING: { symbol: '◷', cls: 'text-st-corroborated border-st-corroborated' },
+// Console states drawn as rubber stamps (glyph + words, never colour alone). The words stay the
+// chain state itself. Stamps never animate here: this is alert and operator text.
+const STATE_STAMP: Record<ChainState, StampStatus> = {
+  ACTIVE: 'VERIFIED',
+  UPDATED: 'SUPERSEDED',
+  CANCELLED: 'REVOKED',
+  EXPIRED: 'EXPIRED',
+  UPCOMING: 'CORROBORATED',
 }
 
 function StateBadge({ state }: { state: ChainState }) {
-  const s = STATE_STYLE[state]
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full border-2 bg-surface px-2.5 py-0.5 text-sm font-semibold ${s.cls}`}>
-      <span aria-hidden="true">{s.symbol}</span>
-      {state}
-    </span>
-  )
+  // Inset a little so the tilted frame never touches the column edge.
+  return <Stamp status={STATE_STAMP[state]} label={state} animate={false} className="m-1" />
+}
+
+/** "2026-12-10 00:14 UTC" in mono, or the raw string if it does not parse. */
+function deskTime(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso : `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`
 }
 
 function errorText(err: unknown): string {
@@ -34,7 +40,8 @@ function errorText(err: unknown): string {
   return 'Request failed. Try again.'
 }
 
-const inputCls = 'min-h-12 w-full rounded-lg border-2 border-line bg-surface px-3 text-base'
+const selectCls = 'min-h-14 w-full rounded-[2px] border border-field bg-surface px-3 text-lg text-ink'
+const dangerOutline = 'border-st-revoked text-st-revoked hover:bg-paper-deep'
 
 function ChainCard({
   chain,
@@ -99,43 +106,55 @@ function ChainCard({
   }
 
   return (
-    <li className="certificate grid gap-4 rounded-[var(--radius-card)] p-5">
-      <div className="flex flex-wrap items-center gap-2">
+    <li
+      className={cn(
+        'grid gap-4 rounded-[2px] border-[1.5px] border-l-8 border-ink bg-surface px-[18px] pb-[18px] pt-4',
+        statusStripe(STATE_STAMP[chain.state]),
+      )}
+      data-testid="desk-slip"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="font-mono text-xs uppercase tracking-[0.06em] text-muted">
+          Simulated authority · <span className="text-ink">{id}</span>
+        </p>
         <StateBadge state={chain.state} />
-        <span className="text-sm text-ink-soft">
-          {id} · v{chain.version} · {chain.severity}
-        </span>
       </div>
-      <h2 ref={headingRef} tabIndex={-1} className="font-serif text-xl font-semibold outline-none">
+      <h2 ref={headingRef} tabIndex={-1} className="font-serif text-story font-normal outline-none">
         {chain.headline}
       </h2>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 border-t border-rule font-mono text-sm">
+        <dt className="label-caps border-b border-rule py-1.5 text-muted">Version</dt>
+        <dd className="border-b border-rule py-1.5">v{chain.version}</dd>
+        <dt className="label-caps border-b border-rule py-1.5 text-muted">Severity</dt>
+        <dd className="border-b border-rule py-1.5">{chain.severity}</dd>
+        {chain.changed_at && (
+          <>
+            <dt className="label-caps border-b border-rule py-1.5 text-muted">Changed</dt>
+            <dd className="border-b border-rule py-1.5">{deskTime(chain.changed_at)}</dd>
+          </>
+        )}
+      </dl>
       {!closed && (
-        <form onSubmit={update} className="grid gap-3" aria-label={`Issue update for ${id}`}>
-          <div className="grid gap-1">
-            <label htmlFor={`h-${id}`} className="font-semibold">
-              New headline (optional)
-            </label>
-            <input id={`h-${id}`} className={inputCls} value={headline} maxLength={300} onChange={(e) => setHeadline(e.target.value)} />
+        <form onSubmit={update} className="grid gap-4 border-t-2 border-ink pt-4" aria-label={`Issue update for ${id}`}>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`h-${id}`}>New headline (optional)</Label>
+            <Input id={`h-${id}`} className="border-field" value={headline} maxLength={300} onChange={(e) => setHeadline(e.target.value)} />
           </div>
-          <div className="grid gap-1">
-            <label htmlFor={`i-${id}`} className="font-semibold">
-              New instruction (optional)
-            </label>
-            <textarea
+          <div className="grid gap-1.5">
+            <Label htmlFor={`i-${id}`}>New instruction (optional)</Label>
+            <Textarea
               id={`i-${id}`}
-              className={`${inputCls} py-2`}
+              className="min-h-24 border-field"
               rows={2}
               value={instruction}
               maxLength={1000}
               onChange={(e) => setInstruction(e.target.value)}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1">
-              <label htmlFor={`s-${id}`} className="font-semibold">
-                Severity
-              </label>
-              <select id={`s-${id}`} className={inputCls} value={severity} onChange={(e) => setSeverity(e.target.value as Severity | '')}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor={`s-${id}`}>Severity</Label>
+              <select id={`s-${id}`} className={selectCls} value={severity} onChange={(e) => setSeverity(e.target.value as Severity | '')}>
                 <option value="">Keep current</option>
                 {SEVERITIES.map((s) => (
                   <option key={s} value={s}>
@@ -144,13 +163,11 @@ function ChainCard({
                 ))}
               </select>
             </div>
-            <div className="grid gap-1">
-              <label htmlFor={`x-${id}`} className="font-semibold">
-                Extend by hours
-              </label>
-              <input
+            <div className="grid gap-1.5">
+              <Label htmlFor={`x-${id}`}>Extend by hours</Label>
+              <Input
                 id={`x-${id}`}
-                className={inputCls}
+                className="border-field font-mono"
                 type="number"
                 min={0}
                 max={72}
@@ -160,13 +177,16 @@ function ChainCard({
               />
             </div>
           </div>
-          <Button type="submit">Issue UPDATE</Button>
+          <Button type="submit" className="justify-self-start">
+            Issue UPDATE
+          </Button>
         </form>
       )}
       {!closed && !confirming && (
         <Button
           ref={triggerRef}
-          variant="danger"
+          variant="outline"
+          className={`justify-self-start ${dangerOutline}`}
           onClick={() => {
             setConfirming(true)
             setFocusTo('note')
@@ -176,11 +196,9 @@ function ChainCard({
         </Button>
       )}
       {!closed && confirming && (
-        <div className="grid gap-2 rounded-xl border-2 border-st-conflict p-3">
-          <label htmlFor={`n-${id}`} className="font-semibold">
-            Cancellation note shown to the public
-          </label>
-          <input ref={noteRef} id={`n-${id}`} className={inputCls} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        <div className="grid gap-3 rounded-[2px] border-2 border-l-8 border-st-revoked bg-paper p-4">
+          <Label htmlFor={`n-${id}`}>Cancellation note shown to the public</Label>
+          <Input ref={noteRef} id={`n-${id}`} className="border-field" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" onClick={cancel}>
               Confirm CANCEL
@@ -250,56 +268,104 @@ export default function Console() {
 
   return (
     // Operator tool, English only: lang="en" so screen readers do not read it with a hi/pa voice.
-    <section lang="en" aria-labelledby="console-title" className="grid gap-6">
-      <div className="grid gap-2">
-        <h1 id="console-title" className="font-serif text-3xl font-semibold">
-          Issuing authority console (demo)
-        </h1>
-        <p className="text-ink-soft">
-          Issue an UPDATE or CANCEL for an alert. Every shared card that points at the alert changes within seconds.
+    <section lang="en" aria-labelledby="console-title" className="grid gap-8">
+      <header className="grid gap-2">
+        <p className="label-caps flex flex-wrap items-center gap-2.5 text-muted">
+          <span className="rounded-[2px] border-[1.5px] border-ink px-2 py-0.5 text-ink">Simulated</span>
+          <span>Demo desk · Not a real authority system</span>
         </p>
-      </div>
-      <output className="block min-h-6 font-semibold">{status}</output>
+        <h1 id="console-title" className="font-serif text-lead font-normal">
+          Issuing authority console (simulated)
+        </h1>
+        <p className="max-w-[60ch] text-dek text-muted">
+          Issue an UPDATE or CANCEL for an alert. Every shared card that points at the alert changes within seconds.
+          This desk is a demonstration: it is not connected to any government or emergency service.
+        </p>
+      </header>
+      {/* Empty status leaves the grid flow (sr-only), so no blank band sits under the header rule. */}
+      <output className="block font-semibold empty:sr-only">{status}</output>
       {!token ? (
-        <form onSubmit={signIn} className="grid max-w-md gap-3">
-          <label htmlFor="console-token" className="font-semibold">
-            Console token
-          </label>
-          <input
+        <form onSubmit={signIn} className="grid max-w-md gap-4 rounded-[2px] border-2 border-ink bg-surface p-[18px]">
+          <SectionLabel as="p" n={1} className="mb-0">
+            Operator access
+          </SectionLabel>
+          <Label htmlFor="console-token">Console token</Label>
+          <Input
             id="console-token"
             type="password"
             autoComplete="off"
-            className={inputCls}
+            className="border-field font-mono"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
-          <Button type="submit">Open console</Button>
+          <Button type="submit" className="justify-self-start">
+            Open console
+          </Button>
         </form>
       ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={reset}>
-              Reset demo data
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                sessionStorage.removeItem(TOKEN_KEY)
-                setToken('')
-                setChains(null)
-              }}
-            >
-              Sign out
-            </Button>
-          </div>
+        <div className="grid gap-8 desk:grid-cols-12 desk:items-start desk:gap-x-8">
+          <aside
+            aria-label="Desk controls"
+            className="grid content-start gap-3 rounded-[2px] border-2 border-ink bg-surface p-[18px] desk:col-span-4 desk:col-start-9 desk:row-start-1"
+          >
+            <SectionLabel as="p" n={1} className="mb-0">
+              Desk controls
+            </SectionLabel>
+            <p className="font-mono text-sm text-muted">
+              {chains ? `${String(chains.length).padStart(2, '0')} ALERT CHAINS ON THE DESK` : 'LOADING DESK'}
+            </p>
+            {chains && chains.length > 0 && (
+              <table className="w-full border-collapse border-t-[3px] border-ink text-sm [border-top-style:double]">
+                <caption className="sr-only">Desk ledger</caption>
+                <thead>
+                  <tr className="label-caps text-left text-muted">
+                    <th scope="col" className="border-b border-rule py-1.5 font-medium">
+                      Chain
+                    </th>
+                    <th scope="col" className="border-b border-rule py-1.5 text-right font-medium">
+                      Ver.
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {chains.map((c) => (
+                    <tr key={c.chain_id}>
+                      <td className="break-all border-b border-rule py-1.5 font-mono">{c.chain_id}</td>
+                      <td className="border-b border-rule py-1.5 text-right font-mono font-medium">v{c.version}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={reset}>
+                Reset demo data
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  sessionStorage.removeItem(TOKEN_KEY)
+                  setToken('')
+                  setChains(null)
+                }}
+              >
+                Sign out
+              </Button>
+            </div>
+          </aside>
           {chains && (
-            <ul className="grid gap-4 lg:grid-cols-2">
-              {chains.map((c) => (
-                <ChainCard key={c.chain_id} chain={c} token={token} onDone={done} />
-              ))}
-            </ul>
+            <div className="grid min-w-0 content-start desk:col-span-8 desk:row-start-1">
+              <SectionLabel as="p" n={2}>
+                Alert chains
+              </SectionLabel>
+              <ul aria-label="Alert chains" className="grid gap-4">
+                {chains.map((c) => (
+                  <ChainCard key={c.chain_id} chain={c} token={token} onDone={done} />
+                ))}
+              </ul>
+            </div>
           )}
-        </>
+        </div>
       )}
     </section>
   )

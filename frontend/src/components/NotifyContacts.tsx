@@ -1,13 +1,12 @@
 import { MessageSquare, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { buttonVariants } from '@/components/ui/button'
 import { loadContacts, type Contact } from '@/lib/contacts'
 import { useO } from '@/lib/offlineStrings'
 import { buildSmsBody, detectPlatform, smsHref, type SmsSummary } from '@/lib/sms'
 
-const primary =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-ink px-5 text-base font-semibold text-paper hover:bg-ink-soft'
-const secondary =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-ink px-4 text-base font-semibold text-ink hover:bg-paper-deep'
+const primary = buttonVariants({ variant: 'primary' })
+const secondary = buttonVariants({ variant: 'outline' })
 
 /**
  * Opens the phone's SMS app with a short summary for the user's saved contacts.
@@ -58,8 +57,9 @@ export function NotifyContacts({ summary, contacts }: { summary: SmsSummary; con
       {list.length > 0 && (
         <>
           <p className="text-sm text-ink-soft">{o('notifyNote')}</p>
-          <p className="rounded-lg border border-line bg-surface p-3 text-sm">
-            <span className="font-semibold">{o('messagePreview')}:</span> {body}
+          <p className="grid gap-1 border-l-2 border-ink bg-surface py-2 pl-3 pr-3 text-sm">
+            <span className="label-caps text-ink-soft">{o('messagePreview')}:</span>
+            <span className="font-mono break-words">{body}</span>
           </p>
         </>
       )}

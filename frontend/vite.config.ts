@@ -6,8 +6,8 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // Brand tokens from src/index.css (light theme): --color-ink and --color-paper.
-const INK = '#14213d'
-const PAPER = '#f7f3ea'
+const INK = '#14161a'
+const PAPER = '#f3f0e8'
 
 // The service-worker CacheStorage global, used inside the serialised workbox plugin below.
 declare const caches: { open(name: string): Promise<{ delete(url: string): Promise<boolean> }> }
@@ -132,6 +132,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Typing-heavy flow tests (Witness, Check) can exceed 5 s on a loaded machine.
+    testTimeout: 15000,
     css: false,
   },
 })

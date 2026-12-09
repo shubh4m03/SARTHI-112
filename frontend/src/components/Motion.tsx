@@ -18,14 +18,14 @@ export function CheckMark({ delayMs = 0, className }: { delayMs?: number; classN
       className={cn('size-6 shrink-0 text-st-verified', className)}
       style={{ '--d': `${delayMs}ms` } as CSSProperties}
     >
-      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" pathLength={1} className={draw} />
+      <rect x="2.5" y="2.5" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.5" pathLength={1} className={draw} />
       <path
         d="M7 12.5l3.2 3.2L17 9"
         fill="none"
         stroke="currentColor"
         strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        strokeLinecap="square"
+        strokeLinejoin="miter"
         pathLength={1}
         className={cn(draw, draw && 'draw-later')}
       />
@@ -36,8 +36,8 @@ export function CheckMark({ delayMs = 0, className }: { delayMs?: number; classN
 function Pending() {
   const reduced = useReducedMotion()
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="size-6 shrink-0 text-seal">
-      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="size-6 shrink-0 text-ink">
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.5" />
       <circle
         cx="12"
         cy="12"
@@ -45,7 +45,7 @@ function Pending() {
         fill="none"
         stroke="currentColor"
         strokeWidth="2.5"
-        strokeLinecap="round"
+        strokeLinecap="butt"
         pathLength={1}
         strokeDasharray="0.3 0.7"
         className={reduced ? undefined : 'step-spin'}
@@ -56,14 +56,15 @@ function Pending() {
 
 function Waiting() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="size-6 shrink-0 text-st-missing">
-      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="size-6 shrink-0 text-st-neutral">
+      <rect x="2.5" y="2.5" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" />
     </svg>
   )
 }
 
 /**
- * Verification sequence: each step goes waiting → checking → done, and its check mark draws in.
+ * Verification sequence as a ruled, numbered list: each step goes waiting → checking → done, and its
+ * check mark draws in.
  * The ordered list stays a polite live region and every step carries its state as text.
  */
 export function StepList({
@@ -78,15 +79,22 @@ export function StepList({
   testId: string
 }) {
   return (
-    <ol aria-live="polite" className="grid gap-3" data-testid={testId}>
+    <ol aria-live="polite" className="grid border-t border-ink" data-testid={testId}>
       {labels.map((label, i) => {
         const state = i < active ? 'done' : i === active ? 'now' : 'wait'
         return (
           <li
             key={label}
             data-state={state}
-            className={cn('flex items-center gap-3 text-lg', state === 'wait' && 'text-ink-soft', state === 'now' && 'font-semibold')}
+            className={cn(
+              'grid grid-cols-[2.5rem_auto_1fr] items-center gap-3 border-b border-rule py-3 text-lg',
+              state === 'wait' && 'text-ink-soft',
+              state === 'now' && 'font-semibold',
+            )}
           >
+            <span aria-hidden="true" className="font-mono text-sm text-ink-soft">
+              {String(i + 1).padStart(2, '0')}
+            </span>
             {state === 'done' ? <CheckMark /> : state === 'now' ? <Pending /> : <Waiting />}
             <span>{label}</span>
             <span className="sr-only">({stateText[state]})</span>
@@ -124,7 +132,7 @@ export function VoiceBars() {
       {[0, 1, 2, 3, 4].map((i) => (
         <span
           key={i}
-          className={cn('block w-1.5 rounded-full bg-seal', reduced ? 'h-3' : 'voice-bar h-6')}
+          className={cn('block w-1.5 bg-ink', reduced ? 'h-3' : 'voice-bar h-6')}
           style={{ animationDelay: `${i * 110}ms` }}
         />
       ))}

@@ -1,108 +1,84 @@
-import { Moon, Phone, Sun, Type, WifiOff } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, Outlet } from 'react-router-dom'
-import { LANGS, useI18n, type Lang } from '@/lib/i18n'
-import { OFFLINE_LINK_LABEL } from '@/lib/offlineStrings'
+import type { ReactNode } from 'react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Call112 } from '@/components/bulletin/Call112'
+import { Masthead } from '@/components/bulletin/Masthead'
+import { PaperTexture } from '@/components/bulletin/PaperTexture'
+import { PrincipleStrip } from '@/components/bulletin/PrincipleStrip'
+import { Ticker, type TickerItem } from '@/components/bulletin/Ticker'
+import { UtilBar } from '@/components/bulletin/UtilBar'
+import { SEED_TICKER } from '@/data/seedHeadlines'
+import { useI18n } from '@/lib/i18n'
 
-/** The Call 112 action. Never disabled, never animated, never hidden. */
-export function Call112({ className = '' }: { className?: string }) {
+export { Call112, type Call112Props } from '@/components/bulletin/Call112'
+
+export type ShellProps = {
+  children: ReactNode
+  /** full: the Home broadsheet masthead. compact (default): one-line masthead for every other page. */
+  masthead?: 'full' | 'compact'
+  /** Headlines for the ticker under the masthead. Empty: no ticker. */
+  ticker?: readonly TickerItem[]
+  /** Edition number for the edition line. Undefined: the day's issue number. */
+  edition?: number | null
+}
+
+/**
+ * Page chrome from design/home-reference.html: skip link, util bar (nav, language, Call 112),
+ * masthead, optional ticker, the page in a 1240px column, principle strip, mono footer and, under
+ * 900px, the sticky bottom bar with Call 112 and Report. Also used by the router error page.
+ */
+export function Shell({ children, masthead = 'compact', ticker = [], edition }: ShellProps) {
   const { t } = useI18n()
   return (
-    <a
-      href="tel:112"
-      aria-label={t('call112Label')}
-      data-testid="call-112"
-      className={`inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-sos px-5 text-lg font-bold text-white shadow-sm hover:bg-sos-hover ${className}`}
-    >
-      <Phone aria-hidden="true" className="size-5" />
-      {t('call112')}
-    </a>
-  )
-}
-
-function usePersistentToggle(key: string, className: string): [boolean, () => void] {
-  const [on, setOn] = useState(() => localStorage.getItem(key) === '1')
-  useEffect(() => {
-    document.documentElement.classList.toggle(className, on)
-    localStorage.setItem(key, on ? '1' : '0')
-  }, [on, key, className])
-  return [on, () => setOn((v) => !v)]
-}
-
-/** Page chrome (skip link, header with Call 112, footer). Also used by the router error page. */
-export function Shell({ children }: { children: ReactNode }) {
-  const { t, lang, setLang } = useI18n()
-  const [large, toggleLarge] = usePersistentToggle('largeText', 'large-text')
-  const [dark, toggleDark] = usePersistentToggle('dark', 'dark')
-
-  return (
     <>
+      <PaperTexture />
       <a href="#main" className="skip-link">
         {t('skip')}
       </a>
-      <header className="sticky top-0 z-50 border-b border-line bg-paper/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-3 py-2">
-          <Link to="/" className="mr-auto flex min-h-12 items-center gap-2 rounded-lg pr-2">
-            <img src="/favicon.svg" alt="" width={32} height={32} />
-            <span className="font-serif text-xl font-semibold tracking-tight">SARTHI-112</span>
-          </Link>
-          <label className="sr-only" htmlFor="lang-select">
-            {t('language')}
-          </label>
-          <select
-            id="lang-select"
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
-            className="min-h-12 rounded-lg border border-line bg-surface px-2 text-base"
-          >
-            {LANGS.map((l) => (
-              <option key={l.code} value={l.code} lang={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={toggleLarge}
-            aria-pressed={large}
-            aria-label={t('largeText')}
-            className="grid size-12 place-items-center rounded-lg border border-line bg-surface"
-          >
-            <Type aria-hidden="true" className="size-5" />
-          </button>
-          <button
-            type="button"
-            onClick={toggleDark}
-            aria-pressed={dark}
-            aria-label={t('darkMode')}
-            className="grid size-12 place-items-center rounded-lg border border-line bg-surface"
-          >
-            {dark ? <Sun aria-hidden="true" className="size-5" /> : <Moon aria-hidden="true" className="size-5" />}
-          </button>
-          <Link
-            to="/offline"
-            className="inline-flex min-h-12 items-center gap-1 rounded-lg px-2 text-sm font-semibold underline-offset-4 hover:underline"
-          >
-            <WifiOff aria-hidden="true" className="size-4" />
-            {OFFLINE_LINK_LABEL[lang]}
-          </Link>
-          <Call112 />
-        </div>
+      <header>
+        <UtilBar />
+        <Masthead variant={masthead} edition={edition} />
+        <Ticker items={ticker} />
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-16 pt-6 outline-none">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-[1240px] px-6 pb-12 pt-5 outline-none desk:pt-8">
         {children}
       </main>
-      <footer className="mx-auto max-w-5xl px-4 pb-8 text-sm text-ink-soft">
-        <p>{t('notDispatch')}</p>
-        <p className="mt-1 font-serif italic">{t('principle')}</p>
-      </footer>
+      <div className="mx-auto max-w-[1240px] px-6">
+        <PrincipleStrip />
+        <footer className="pb-24 pt-6 font-mono text-xs uppercase tracking-[0.04em] text-muted">
+          <p>{t('footerLine')}</p>
+          <p className="mt-1">{t('notDispatch')}</p>
+        </footer>
+      </div>
+      {/* Under 900px: Call 112 always under the thumb. Static bar, nothing in it moves. */}
+      <nav
+        aria-label={t('emergencyActions')}
+        data-testid="mobile-action-bar"
+        className="fixed inset-x-0 bottom-0 z-50 flex gap-2.5 border-t border-ink bg-paper px-3 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] desk:hidden"
+      >
+        <Call112 testId="call-112-bar" className="w-full flex-[1.4]" />
+        <Link
+          to="/witness"
+          aria-label={t('reportLabel')}
+          className="inline-flex min-h-14 flex-1 items-center justify-center rounded-[2px] border border-ink bg-paper text-lg font-semibold text-ink no-underline"
+        >
+          {t('report')}
+        </Link>
+      </nav>
     </>
   )
 }
 
-export function Layout() {
+export type LayoutProps = Omit<ShellProps, 'children'>
+
+/**
+ * Router layout. Home ("/") gets the full masthead and the ticker (seed headlines, each marked
+ * simulated, until phase 2 serves /api/headlines); every other page the compact masthead.
+ */
+export function Layout(props: LayoutProps) {
+  const { pathname } = useLocation()
+  const home = pathname === '/'
   return (
-    <Shell>
+    <Shell masthead={props.masthead ?? (home ? 'full' : 'compact')} ticker={props.ticker ?? (home ? SEED_TICKER : [])} edition={props.edition}>
       <Outlet />
     </Shell>
   )

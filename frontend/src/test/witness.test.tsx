@@ -304,7 +304,8 @@ describe('Evidence panel photo boxes', () => {
     Object.defineProperty(img, 'naturalHeight', { value: 500 })
     img.dispatchEvent(new Event('load'))
     return waitFor(() => {
-      const rect = document.querySelector('rect')!
+      // The labelled box (the panel may draw a keyline rect under it).
+      const rect = Array.from(document.querySelectorAll('rect')).find((r) => r.querySelector('title'))!
       expect(rect.getAttribute('x')).toBe('350')
       expect(rect.getAttribute('y')).toBe('300')
       expect(rect.querySelector('title')?.textContent).toBe('blood')

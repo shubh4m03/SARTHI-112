@@ -4,10 +4,11 @@ import { useI18n } from '@/lib/i18n'
 import { useReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
+// Signal colours mean status: the alert as issued, its update, its revocation.
 const COLOR: Record<MsgType, string> = {
-  Alert: 'text-seal',
-  Update: 'text-st-user',
-  Cancel: 'text-st-cancelled',
+  Alert: 'text-st-verified',
+  Update: 'text-st-corroborated',
+  Cancel: 'text-st-revoked',
 }
 
 const GAP = 120
@@ -16,7 +17,7 @@ const PAD = 48
 const Y = 34
 
 /**
- * Alert → Update → Cancel chain drawn as nodes on a line. Decorative only: aria-hidden, the
+ * Alert → Update → Cancel chain drawn as square stamps on a ruled line. Decorative only: aria-hidden, the
  * history list beside it carries the same facts for everyone. A message that arrives while the
  * card is open draws in, and a pulse travels along the edge that leads to it.
  */
@@ -76,21 +77,33 @@ export function EvidenceGraph({ history }: { history: HistoryEntry[] }) {
           className={cn(COLOR[h.msg_type], !h.valid && 'opacity-50', isNew(h) && 'graph-node-in')}
           data-new={isNew(h) || undefined}
         >
-          <circle
-            cx={x(i)}
-            cy={Y}
-            r={R}
+          <rect
+            x={x(i) - R}
+            y={Y - R}
+            width={R * 2}
+            height={R * 2}
             fill="var(--color-surface)"
             stroke="currentColor"
-            strokeWidth="2.5"
+            strokeWidth="2"
             strokeDasharray={h.valid ? undefined : '4 3'}
           />
           {h.msg_type === 'Cancel' ? (
-            <path d={`M${x(i) - 6} ${Y - 6}l12 12m0 -12l-12 12`} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+            <path d={`M${x(i) - 6} ${Y - 6}l12 12m0 -12l-12 12`} stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" />
+          ) : h.msg_type === 'Update' ? (
+            <path d={`M${x(i) - 7} ${Y}h12m-5 -5l5 5l-5 5`} fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="square" />
           ) : (
-            <circle cx={x(i)} cy={Y} r={h.msg_type === 'Alert' ? 5 : 3.5} fill="currentColor" />
+            <rect x={x(i) - 4.5} y={Y - 4.5} width={9} height={9} fill="currentColor" />
           )}
-          <text x={x(i)} y={Y + R + 18} textAnchor="middle" fontSize="12" fontWeight="600" fill="currentColor">
+          <text
+            x={x(i)}
+            y={Y + R + 18}
+            textAnchor="middle"
+            fontSize="11"
+            fontWeight="500"
+            letterSpacing="0.08em"
+            fill="currentColor"
+            style={{ fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}
+          >
             {tk(`graph_${h.msg_type}`, h.msg_type)}
           </text>
         </g>

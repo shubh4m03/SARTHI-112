@@ -20,7 +20,7 @@ export function CharCounter({ id, used, max, label }: { id: string; used: number
   }
   return (
     <>
-      <p id={id} data-testid="char-counter" className="text-sm text-ink-soft">
+      <p id={id} data-testid="char-counter" className="font-mono text-xs uppercase tracking-[0.04em] text-muted tabular-nums">
         {left} {label}
       </p>
       <output aria-live="polite" className="sr-only">

@@ -1,38 +1,110 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/fraunces';
-@import '@fontsource-variable/noto-sans-devanagari';
-@import '@fontsource-variable/noto-sans-gurmukhi';
+/* Live Bulletin type (design/home-reference.html): self-hosted, CSP font-src 'self', Latin subsets and
+   the used weights only. Noto Sans Devanagari / Gurmukhi load lazily from src/lib/i18n.tsx for hi / pa. */
+@import '@fontsource/instrument-serif/latin-400.css';
+@import '@fontsource/instrument-serif/latin-400-italic.css';
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design tokens. All text/background pairs meet WCAG AA in both themes. */
+/* ---------- Live Bulletin tokens, ported from design/home-reference.html (docs/design.md).
+   Contrast and the copy in components/bulletin/tokens.ts are unit-tested: src/test/contrast.test.ts ---------- */
 @theme {
-  --font-sans: 'Inter Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Gurmukhi Variable', system-ui, sans-serif;
-  --font-serif: 'Fraunces Variable', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari Variable', 'Noto Sans Gurmukhi Variable', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', 'Noto Sans Devanagari Variable', 'Noto Sans Gurmukhi Variable', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
 
-  --color-ink: #14213d;
-  --color-ink-soft: #33405c;
-  --color-paper: #f7f3ea;
-  --color-paper-deep: #ece5d4;
-  --color-surface: #fffdf8;
-  --color-line: #c9bfa8; /* decorative dividers only */
-  --color-field: #7a6f58; /* form control borders: >= 3.9:1 on all light surfaces */
-  --color-focus: #14213d; /* focus ring: >= 12:1 on all light surfaces */
-  --color-seal: #8a5a12;
-  --color-seal-bright: #e8b04b;
-  --color-sos: #b3261e;
-  --color-sos-hover: #8f1d17;
+  /* The reference switches to one column at 900px: desk: is 901px and up. */
+  --breakpoint-desk: 901px;
 
-  --color-st-verified: #1b6e3a;
-  --color-st-corroborated: #0d6670;
-  --color-st-user: #1f4fa8;
-  --color-st-unconfirmed: #8a5a00;
-  --color-st-conflict: #b3261e;
-  --color-st-missing: #545a68;
-  --color-st-cancelled: #7a1f1a;
+  /* Type scale (reference sizes, line-heights and tracking). */
+  --text-mast: clamp(3rem, 9vw, 7.5rem); /* masthead title */
+  --text-mast--line-height: 0.9;
+  --text-mast--letter-spacing: -0.02em;
+  --text-lead: clamp(2.2rem, 4.6vw, 3.9rem); /* lead story headline */
+  --text-lead--line-height: 1.02;
+  --text-lead--letter-spacing: -0.015em;
+  --text-story: 1.75rem; /* secondary story headline */
+  --text-story--line-height: 1.08;
+  --text-mesh-title: 1.7rem;
+  --text-mesh-title--line-height: 1.05;
+  --text-act: 1.6rem; /* Act-now link title */
+  --text-act--line-height: 1.05;
+  --text-card: 1.5rem; /* ticket title, principle values */
+  --text-card--line-height: 1.1;
+  --text-dek: 1.125rem; /* 18px standfirst */
+  --text-dek--line-height: 1.5;
+  --text-label: 0.6875rem; /* 11px mono section label */
+  --text-label--line-height: 1.4;
+  --text-label--letter-spacing: 0.16em;
+  /* Legacy names used by pages not yet restyled. */
+  --text-headline: clamp(2.2rem, 4.6vw, 3.9rem);
+  --text-headline--line-height: 1.02;
+  --text-headline--letter-spacing: -0.015em;
+  --text-deck: clamp(1.5rem, 3vw, 2.25rem);
+  --text-deck--line-height: 1.08;
 
-  --radius-card: 1.25rem;
+  /* Paper and ink */
+  --color-paper: #f3f0e8;
+  --color-surface: #fbfaf6;
+  --color-ink: #14161a;
+  --color-muted: #4a4f57;
+  --color-body: #2e3238; /* story and panel body copy */
+  --color-rule: #d9d4c7; /* 1px rules only, never text */
+  --color-field: #7a7468; /* form control borders: >= 3:1 on paper and surface (WCAG 1.4.11) */
+  --color-focus: #14161a;
+  --color-sos: #b42318; /* Call 112: solid, white text, never animated */
+
+  /* Inverted panels (ink background: primary Act-now link, principle strip). */
+  --color-inv-muted: #bdb8ac;
+  --color-inv-faint: #a3a8b0;
+  --color-inv-rule: #33373d;
+
+  /* Mesh mode panel */
+  --color-mesh: #e8eef3;
+  --color-mesh-rule: #c9d3dc;
+
+  /* Signal colours: status only. Text-safe on paper and surface (>= 4.5:1). */
+  --color-st-verified: #0f7b4b;
+  --color-st-corroborated: #2f6f9f;
+  --color-st-unconfirmed: #946000; /* reference #9a6400 is 4.39:1 on paper; darkened to 4.69:1 */
+  --color-st-conflict: #b54708;
+  --color-st-revoked: #b42318; /* revoked, expired and superseded */
+  --color-st-neutral: #5b6470;
+
+  /* Legacy aliases (pages not yet restyled). Map onto the bulletin palette. */
+  --color-ink-soft: var(--color-muted);
+  --color-paper-deep: #e9e4d8;
+  --color-line: var(--color-rule);
+  --color-seal: var(--color-ink);
+  --color-seal-bright: #e4dcc4; /* <mark> highlight under fixed dark text */
+  --color-sos-hover: #b42318; /* Call 112 has no hover state change */
+  --color-st-user: var(--color-st-corroborated);
+  --color-st-missing: var(--color-st-neutral);
+  --color-st-cancelled: var(--color-st-revoked);
+
+  /* 2px corners everywhere: every rounded-* step is 2px. rounded-full stays for the live dot only. */
+  --radius-card: 2px;
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
+  --radius-2xl: 2px;
+  --radius-3xl: 2px;
+
+  /* No soft shadows and no blur exist in this system. The only shadows are hard 4px offsets. */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --blur-*: initial;
+  --shadow-offset: 4px 4px 0 var(--color-rule);
+  --shadow-offset-ink: 4px 4px 0 var(--color-ink);
+  --shadow-offset-corr: 4px 4px 0 var(--color-st-corroborated);
 }
 
 :root {
@@ -40,36 +112,63 @@
 }
 .dark {
   color-scheme: dark;
-  --color-ink: #efe9dc;
-  --color-ink-soft: #c7c0b0;
-  --color-paper: #0e1626;
-  --color-paper-deep: #17213a;
-  --color-surface: #131d33;
-  --color-line: #3a4766;
-  --color-field: #8e9bb8; /* >= 5.7:1 on all dark surfaces */
-  --color-focus: #e8b04b; /* >= 8.1:1 on all dark surfaces */
-  --color-seal: #e8b04b;
-  --color-st-verified: #6fd39a;
-  --color-st-corroborated: #5fd0d9;
-  --color-st-user: #9dbcff;
-  --color-st-unconfirmed: #f0c060;
-  --color-st-conflict: #ff8a80;
-  --color-st-missing: #b4bac6;
-  --color-st-cancelled: #ff8a80;
+  --color-paper: #0f1114;
+  --color-surface: #171a1f;
+  --color-ink: #ece8df;
+  --color-muted: #a3a8b0;
+  --color-body: #cfd2d6;
+  --color-rule: #2a2f36;
+  --color-field: #8a8478; /* >= 4.6:1 on dark paper and surface */
+  --color-focus: #ece8df;
+  --color-paper-deep: #1f232a;
+  --color-inv-muted: #4a4f57;
+  --color-inv-faint: #5b6470;
+  --color-inv-rule: #c9c4b8;
+  --color-mesh: #152029;
+  --color-mesh-rule: #2b3b49;
+  /* Signal colours lightened for dark surfaces: all >= 6.6:1 on dark paper and surface. */
+  --color-st-verified: #4cc38a;
+  --color-st-corroborated: #7fb2db;
+  --color-st-unconfirmed: #e0a43a;
+  --color-st-conflict: #f08a4b;
+  --color-st-revoked: #f47c70;
+  --color-st-neutral: #a3a8b0;
 }
 
+html {
+  font-size: 16px;
+  line-height: 1.5;
+}
 html.large-text {
   font-size: 125%;
 }
 
 body {
-  @apply bg-paper text-ink font-sans antialiased;
+  @apply bg-paper font-sans text-ink antialiased;
+  font-feature-settings: 'kern', 'liga';
+  min-height: 100vh;
 }
 
+/* Certificate (legacy class): now a ruled paper slip, 1px rules only. */
+.certificate {
+  background: var(--color-surface);
+  border: 1px solid var(--color-ink);
+  outline: 1px solid var(--color-rule);
+  outline-offset: -6px;
+}
+
+/* Reference focus ring: 2px ink, 3px away. */
 :focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: 6px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+/* Headings and landmarks that receive focus only by script (tabindex=-1: route change, skip link)
+   are not interactive, so no ring: the ring would sit on a heading like a selected input. */
+h1[tabindex='-1']:focus-visible,
+h2[tabindex='-1']:focus-visible,
+main[tabindex='-1']:focus-visible {
+  outline: none;
 }
 
 /* Form controls: unlayered, so it wins over Tailwind's border-line utility (WCAG 1.4.11). */
@@ -80,23 +179,111 @@ select {
 }
 
 .skip-link {
-  @apply sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-ink focus:px-4 focus:py-3 focus:text-paper;
+  @apply sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:bg-ink focus:px-3 focus:py-2 focus:text-paper;
 }
 
-/* Certificate paper: subtle guilloche-like border, no images. */
-.certificate {
-  background:
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--color-line) 45%, transparent) 1px, transparent 0) 0 0 / 14px 14px,
-    var(--color-surface);
-  border: 1px solid var(--color-line);
-  box-shadow:
-    inset 0 0 0 6px var(--color-surface),
-    inset 0 0 0 7px color-mix(in srgb, var(--color-seal) 55%, transparent),
-    0 1px 2px rgb(0 0 0 / 0.06),
-    0 12px 32px -12px rgb(20 33 61 / 0.25);
+/* ---------- Bulletin primitives (design/home-reference.html) ---------- */
+
+/* Section label: "01 LEAD · OFFICIAL". Mono 11px, tracked, muted; the number in ink. */
+.label-caps {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  letter-spacing: var(--text-label--letter-spacing);
+  text-transform: uppercase;
+  font-weight: 500;
 }
 
-/* ---------- Motion (components also drop these classes under reduced motion: useReducedMotion) ---------- */
+/* The masthead's 3px double ink rule. */
+.rule-double {
+  border-top: 3px double var(--color-ink);
+}
+
+/* Act-now link: 2px ink panel on a hard rule-coloured offset; hover lifts it onto an ink offset.
+   This hover offset is the only interactive shadow in the system. */
+.act-link {
+  box-shadow: var(--shadow-offset);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.act-link:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--shadow-offset-ink);
+}
+
+/* Ticket: perforated left edge. The radial gradient is used as a mask only (the one allowed gradient). */
+.ticket-mask {
+  -webkit-mask: radial-gradient(circle 6px at 0 12px, transparent 98%, #000) 0 0 / 100% 24px repeat-y;
+  mask: radial-gradient(circle 6px at 0 12px, transparent 98%, #000) 0 0 / 100% 24px repeat-y;
+}
+.ticket-mask::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 10px;
+  bottom: 10px;
+  border-left: 1px dashed var(--color-rule);
+}
+
+/* Legacy perforation (card pages until restyled): the same mask. */
+.ticket-perf {
+  -webkit-mask: radial-gradient(circle 6px at 0 12px, transparent 98%, #000) 0 0 / 100% 24px repeat-y;
+  mask: radial-gradient(circle 6px at 0 12px, transparent 98%, #000) 0 0 / 100% 24px repeat-y;
+}
+
+/* Newsprint grain behind everything (reference body background), opacity 0.035. */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");
+}
+
+/* ---------- Motion. transform + opacity only (SVG stroke-draw excepted), every sequence < 2.5 s,
+   final state instantly under reduced motion. Never on Call 112, alerts, conflicts or operator text. ---------- */
+
+/* Rubber stamp outline draws itself once. Elements carry pathLength=1. */
+.stamp-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-stroke 600ms ease-out forwards;
+}
+.stamp-ink-in {
+  animation: ink-in 300ms ease-out 450ms both;
+}
+@keyframes ink-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Ticker (reference): two copies on the track, so -50% loops seamlessly in 48 s.
+   Paused on hover, on keyboard focus and by the Pause button; static under reduced motion. */
+.ticker-run {
+  animation: ticker-scroll 48s linear infinite;
+}
+.ticker-viewport:hover .ticker-run,
+.ticker-viewport:focus-within .ticker-run,
+.ticker-run[data-paused='true'] {
+  animation-play-state: paused;
+}
+@keyframes ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Generic entrance for list items and sections. */
+.rise-in {
+  animation: rise-in 360ms ease-out both;
+}
+@keyframes rise-in {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+}
 
 /* Check mark draw: elements carry pathLength=1. --d sets a start delay. */
 .draw-stroke {
@@ -182,7 +369,7 @@ select {
   }
 }
 
-/* Home hero: fragments drift from scattered positions into the certificate rows. */
+/* Home hero (legacy): fragments drift into the certificate rows. */
 .chip-drift {
   animation: chip-drift 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -214,11 +401,19 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   .draw-stroke,
-  .graph-edge-in {
+  .graph-edge-in,
+  .stamp-draw {
     stroke-dashoffset: 0;
   }
   .graph-pulse {
     display: none;
+  }
+  .ticker-run {
+    animation: none;
+    transform: none;
+  }
+  .act-link {
+    transition: none;
   }
 }
 

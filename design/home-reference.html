@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SARTHI-112 · Live Bulletin (design reference)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/400-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/500.css">
+<style>
+  :root{
+    --paper:#F3F0E8; --surface:#FBFAF6; --ink:#14161A; --muted:#4A4F57; --rule:#D9D4C7;
+    --ok:#0F7B4B; --corr:#2F6F9F; --unc:#9A6400; --conf:#B54708; --rev:#B42318; --neutral:#5B6470;
+    --serif:"Instrument Serif", Georgia, serif;
+    --sans:"IBM Plex Sans", system-ui, sans-serif;
+    --mono:"IBM Plex Mono", ui-monospace, monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+  body{min-height:100vh;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");}
+  a{color:inherit}
+  .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--ink);color:var(--paper);padding:8px 12px;z-index:9}
+  :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+
+  /* top utility bar */
+  .util{border-bottom:1px solid var(--rule);font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  .util .wrap{display:flex;justify-content:space-between;align-items:center;height:40px;gap:16px}
+  .util nav{display:flex;gap:18px}
+  .util a{text-decoration:none}.util a:hover{color:var(--ink)}
+  .call{display:inline-flex;align-items:center;gap:8px;background:var(--rev);color:#fff!important;font-family:var(--sans);font-weight:600;text-transform:none;letter-spacing:0;font-size:14px;padding:8px 14px;text-decoration:none;border-radius:2px}
+  .call svg{width:14px;height:14px}
+
+  /* masthead */
+  .mast{border-bottom:3px double var(--ink);padding:28px 0 14px;text-align:center}
+  .mast .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+  .mast h1{font-family:var(--serif);font-weight:400;font-size:clamp(3rem,9vw,7.5rem);line-height:.9;letter-spacing:-.02em;margin:10px 0 12px}
+  .mast h1 em{font-style:italic}
+  .edition{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 22px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;border-top:1px solid var(--ink);padding-top:10px}
+  .edition b{font-weight:500}
+  .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--rev);margin-right:6px;vertical-align:1px}
+
+  /* ticker */
+  .ticker{border-bottom:1px solid var(--rule);overflow:hidden;white-space:nowrap;font-size:14px}
+  .ticker .wrap{display:flex;align-items:center;gap:16px;height:42px}
+  .ticker .lab{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;background:var(--ink);color:var(--paper);padding:3px 8px;flex:none}
+  .track{display:inline-flex;gap:40px;animation:scroll 48s linear infinite}
+  .ticker:hover .track,.ticker:focus-within .track{animation-play-state:paused}
+  .track span b{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.08em;margin-right:8px}
+  @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media (prefers-reduced-motion:reduce){.track{animation:none}}
+
+  /* grid */
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:0 32px;padding:32px 0 48px}
+  .main{grid-column:span 8}
+  .story.struck h3{text-decoration:line-through}
+  .principle{background:var(--ink);color:var(--paper)}
+  .principle div{border-right-color:#33373D!important}
+  .principle .k{color:#A3A8B0!important}
+  .ticket{border-width:2px}
+  .nums{background:var(--surface);border:2px solid var(--ink);border-top-width:2px;padding:14px 16px}
+  .side{grid-column:span 4}
+  .label{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;gap:10px;align-items:baseline;margin-bottom:14px}
+  .label .n{color:var(--ink)}
+
+  /* lead story */
+  .lead h2{font-family:var(--serif);font-weight:400;font-size:clamp(2.2rem,4.6vw,3.9rem);line-height:1.02;letter-spacing:-.015em;margin:6px 0 14px}
+  .dek{font-size:18px;color:var(--muted);max-width:60ch}
+  .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:14px;text-transform:uppercase;letter-spacing:.04em}
+  .lead{position:relative}
+
+  /* stamp */
+  .stamp{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-weight:500;font-size:12px;letter-spacing:.14em;text-transform:uppercase;padding:4px 9px;border:1.5px solid currentColor;border-radius:2px;transform:rotate(-2deg)}
+  .stamp svg{width:12px;height:12px}
+  .ok{color:var(--ok)}.unc{color:var(--unc)}.rev{color:var(--rev)}.corr{color:var(--corr)}.conf{color:var(--conf)}
+  .lead .stamp.big{position:absolute;right:18px;top:18px;font-size:15px;padding:7px 12px;border-width:2px;transform:rotate(-6deg)}
+
+  /* secondary */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+  .story{background:var(--surface);border:1.5px solid var(--ink);border-left-width:8px;padding:16px 18px 18px;border-radius:2px}
+  .story.s-ok{border-left-color:var(--ok)} .story.s-unc{border-left-color:var(--unc)} .story.s-rev{border-left-color:var(--rev)} .story.s-corr{border-left-color:var(--corr)}
+  .story h3{font-family:var(--serif);font-weight:400;font-size:1.75rem;line-height:1.08;margin:10px 0 6px;color:var(--ink)}
+  .story p{font-size:15px;color:#2E3238}
+  .story .src{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px}
+  .stamp{background:var(--surface)}
+  .lead{background:var(--surface);border:2px solid var(--ink);border-left:10px solid var(--ok);padding:22px 24px 24px!important;border-radius:2px}
+  .story.struck h3{text-decoration:line-through;text-decoration-thickness:1px;color:var(--muted)}
+  .replaced{font-size:14px;margin-top:6px}
+  .replaced b{font-weight:600}
+
+  /* act panel */
+  .act a{display:block;text-decoration:none;border:2px solid var(--ink);background:var(--surface);padding:20px 18px 18px;margin-bottom:14px;border-radius:2px;box-shadow:4px 4px 0 var(--rule);transition:transform .15s ease, box-shadow .15s ease}
+  .act a .ic{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border:1.5px solid currentColor;border-radius:2px;margin-bottom:10px}
+  .act a .ic svg{width:18px;height:18px}
+
+  /* mesh block */
+  .mesh{border:2px solid var(--ink);background:#E8EEF3;padding:18px;margin:22px 0;border-radius:2px;box-shadow:4px 4px 0 var(--corr)}
+  .mesh .top{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--corr);font-weight:500}
+  .mesh h4{font-family:var(--serif);font-weight:400;font-size:1.7rem;line-height:1.05;margin:10px 0 6px}
+  .mesh p{font-size:14px;color:#2E3238}
+  .mesh ol{font-size:14px;margin:10px 0 12px 18px;color:#2E3238}
+  .mesh .dl{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;background:var(--ink);color:var(--paper);text-decoration:none;font-weight:600;border-radius:2px}
+  .mesh .dl svg{width:16px;height:16px}
+  .mesh .sha{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;word-break:break-all}
+  .mesh .attr{font-size:12px;color:var(--muted);margin-top:8px;border-top:1px solid #C9D3DC;padding-top:8px}
+  .tag{font-family:var(--mono);font-size:10px;letter-spacing:.1em;border:1px solid currentColor;padding:2px 6px;border-radius:2px}
+  .act a:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--ink)}
+  .act .t{font-family:var(--serif);font-size:1.6rem;line-height:1.05;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .act .t span{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .act .d{font-size:14px;color:var(--muted);margin-top:6px}
+  .act a.primary{background:var(--ink);color:var(--paper)}
+  .act a.primary .d,.act a.primary .t span{color:#BDB8AC}
+
+  /* ticket card */
+  .ticket{position:relative;background:var(--surface);border:1px solid var(--ink);margin:22px 0;padding:18px 18px 0 30px;border-radius:2px;
+    -webkit-mask:radial-gradient(circle 6px at 0 12px,transparent 98%,#000) 0 0/100% 24px repeat-y;
+            mask:radial-gradient(circle 6px at 0 12px,transparent 98%,#000) 0 0/100% 24px repeat-y}
+  .ticket::before{content:"";position:absolute;left:16px;top:10px;bottom:10px;border-left:1px dashed var(--rule)}
+  .ticket .id{font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+  .ticket h4{font-family:var(--serif);font-weight:400;font-size:1.5rem;line-height:1.1;margin:8px 0}
+  .checks{list-style:none;font-size:14px;margin:10px 0 14px}
+  .checks li{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--rule)}
+  .checks li b{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.08em;min-width:96px}
+  .validity{margin:0 -18px 0 -30px;border-top:1px solid var(--ink);display:flex;align-items:center;gap:10px;padding:8px 18px 8px 30px;font-family:var(--mono);font-size:12px}
+  .bar{flex:1;height:4px;background:var(--rule);position:relative}
+  .bar i{position:absolute;inset:0 38% 0 0;background:var(--ink)}
+
+  /* numbers */
+  .nums{border-top:3px double var(--ink);padding-top:12px;margin-top:6px}
+  .nums table{width:100%;border-collapse:collapse;font-size:14px}
+  .nums td{padding:7px 0;border-bottom:1px solid var(--rule)}
+  .nums td:last-child{text-align:right;font-family:var(--mono);font-weight:500}
+  .nums a{text-decoration:none}
+  .fine{font-size:12px;color:var(--muted);margin-top:8px}
+
+  /* principle strip */
+  .principle{border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);display:grid;grid-template-columns:repeat(4,1fr)}
+  .principle div{padding:18px 18px 20px;border-right:1px solid var(--rule)}
+  .principle div:last-child{border-right:0}
+  .principle .k{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--muted)}
+  .principle .v{font-family:var(--serif);font-size:1.5rem;line-height:1.1;margin-top:4px}
+
+  /* ===== interaction layer (maps to React Bits / 21st.dev components) ===== */
+  /* Spotlight Card (React Bits): cursor-following light on story cards */
+  .story,.act a{position:relative;overflow:hidden}
+  .story::after,.act a::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;
+    background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(20,22,26,.07),transparent 60%)}
+  .story:hover::after,.act a:hover::after{opacity:1}
+  .act a.primary::after{background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(243,240,232,.12),transparent 60%)}
+  /* Star Border (React Bits): travelling highlight around the primary CTA */
+  .act a.primary{isolation:isolate}
+  .act a.primary::before{content:"";position:absolute;inset:-2px;z-index:-1;border-radius:2px;
+    background:conic-gradient(from var(--a,0deg),transparent 0 80%,#B42318 88%,transparent 96%);animation:spin 4s linear infinite}
+  @property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+  @keyframes spin{to{--a:360deg}}
+  /* Stamp draw-in (custom, motion) */
+  .stamp{animation:stampIn .5s cubic-bezier(.2,1.4,.4,1) both}
+  .story:nth-child(2) .stamp{animation-delay:.08s}.story:nth-child(3) .stamp{animation-delay:.16s}.story:nth-child(4) .stamp{animation-delay:.24s}
+  @keyframes stampIn{0%{opacity:0;transform:scale(1.8) rotate(-12deg)}100%{opacity:1;transform:scale(1) rotate(-2deg)}}
+  .lead .stamp.big{animation-name:stampBig}
+  @keyframes stampBig{0%{opacity:0;transform:scale(2.2) rotate(-18deg)}100%{opacity:1;transform:scale(1) rotate(-6deg)}}
+  /* Animated List (React Bits): stories enter staggered */
+  .cols .story{animation:rise .55s ease both}
+  .cols .story:nth-child(2){animation-delay:.07s}.cols .story:nth-child(3){animation-delay:.14s}.cols .story:nth-child(4){animation-delay:.21s}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  /* Live revocation toast (21st.dev Toast/Notification restyled) */
+  .toast{position:fixed;right:20px;bottom:20px;z-index:20;max-width:360px;background:var(--surface);border:2px solid var(--ink);border-left:8px solid var(--rev);
+    padding:14px 16px;box-shadow:6px 6px 0 var(--ink);transform:translateY(140%);transition:transform .45s cubic-bezier(.2,1.2,.4,1)}
+  .toast.show{transform:none}
+  .toast b{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--rev)}
+  .toast p{font-family:var(--serif);font-size:1.25rem;line-height:1.15;margin-top:4px}
+  /* Masthead letter reveal (React Bits Split Text / Blur Text) */
+  .mast h1 .ch{display:inline-block;animation:blurIn .7s ease both}
+  @keyframes blurIn{from{opacity:0;filter:blur(10px);transform:translateY(12px)}to{opacity:1;filter:none;transform:none}}
+  /* Lead card magnetic tilt (React Bits Tilted Card, subtle) */
+  .lead{transition:transform .2s ease;transform-style:preserve-3d}
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+    .mast h1 .ch{filter:none}
+  }
+  footer{font-family:var(--mono);font-size:12px;color:var(--muted);padding:24px 0 96px;text-transform:uppercase;letter-spacing:.04em}
+
+  /* mobile sticky bar */
+  .bottom{display:none}
+  @media (max-width:900px){
+    .grid{display:block;padding-top:20px}
+    .main{border-right:0;padding-right:0}
+    .cols{grid-template-columns:1fr}
+    .util nav{display:none}
+    .lead .stamp.big{position:static;display:inline-flex;margin-bottom:8px}
+    .principle{grid-template-columns:1fr 1fr}
+    .principle div:nth-child(2){border-right:0}
+    .principle div:nth-child(-n+2){border-bottom:1px solid var(--rule)}
+    .bottom{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--paper);border-top:1px solid var(--ink);padding:10px 12px;gap:10px}
+    .bottom a{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;font-weight:600;text-decoration:none;border-radius:2px}
+    .bottom .b112{background:var(--rev);color:#fff;flex:1.4;font-size:18px}
+    .bottom .brep{border:1px solid var(--ink)}
+    .util .call{display:none}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="util">
+  <div class="wrap">
+    <nav aria-label="Primary">
+      <a href="#">Bulletin</a><a href="#">Witness</a><a href="#">Check a message</a><a href="#">Offline kit</a>
+    </nav>
+    <span>EN · हिं · ਪੰ</span>
+    <a class="call" href="tel:112"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call 112</a>
+  </div>
+</div>
+
+<header class="mast">
+  <div class="wrap">
+    <p class="kicker">Verified emergency actions · India</p>
+    <h1>SARTHI-112 <em>Live&nbsp;Bulletin</em></h1>
+    <div class="edition">
+      <span><span class="live-dot" aria-hidden="true"></span><b>Live</b></span>
+      <span>Thu 10 Dec 2026 · 01:20 IST</span>
+      <span>Edition 0412</span>
+      <span>Every status re-verified on view</span>
+    </div>
+  </div>
+</header>
+
+<div class="ticker" role="region" aria-label="Verified headlines ticker">
+  <div class="wrap">
+    <span class="lab">Verified</span>
+    <div class="track" aria-live="off">
+      <span><b class="ok">VERIFIED</b>Zone A: move to Relief Centre B · Demo DDMA (simulated)</span>
+      <span><b class="rev">SUPERSEDED</b>Relief Centre A no longer in use</span>
+      <span><b class="unc">UNCONFIRMED</b>"All clear, return home" forward: do not act on it</span>
+      <span><b class="ok">VERIFIED</b>Road crash near LPU main gate · 2 injured (1 confirmed)</span>
+      <span><b class="ok">VERIFIED</b>Zone A: move to Relief Centre B · Demo DDMA (simulated)</span>
+      <span><b class="rev">SUPERSEDED</b>Relief Centre A no longer in use</span>
+      <span><b class="unc">UNCONFIRMED</b>"All clear, return home" forward: do not act on it</span>
+      <span><b class="ok">VERIFIED</b>Road crash near LPU main gate · 2 injured (1 confirmed)</span>
+    </div>
+  </div>
+</div>
+
+<main id="main" class="wrap">
+  <div class="grid">
+    <section class="main" aria-labelledby="lead-h">
+      <p class="label"><span class="n">01</span> Lead · Official</p>
+      <article class="lead">
+        <span class="stamp big ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Verified</span>
+        <h2 id="lead-h">Zone A residents: move to Relief Centre B before 18:00</h2>
+        <p class="dek">Relief Centre A is flooded. The authority updated its order at 23:52; earlier forwards naming Centre A are now superseded. This card re-checks itself every time it is opened.</p>
+        <div class="meta"><span>Demo DDMA · Simulated authority</span><span>Valid until 18:00</span><span>Applies: Zone A</span></div>
+      </article>
+
+      <div class="cols">
+        <article class="story s-unc">
+          <span class="stamp unc">Unconfirmed</span>
+          <h3>"All clear, return home" forward is circulating</h3>
+          <p>No official source matches. It relaxes a safety order, so it gets the strongest warning. Do not forward.</p>
+          <p class="src">Checked 01:18 · Unknown authority</p>
+        </article>
+        <article class="story s-rev struck">
+          <span class="stamp rev">Superseded</span>
+          <h3>Move to Relief Centre A</h3>
+          <p class="replaced">Replaced by <b>Relief Centre B</b> · 23:52</p>
+          <p class="src">Demo DDMA bulletin #3 → #4</p>
+        </article>
+        <article class="story s-ok">
+          <span class="stamp ok">Verified · Community</span>
+          <h3>Road crash near LPU main gate</h3>
+          <p>2 injured reported, 1 confirmed by photo. Moving traffic.</p>
+          <p class="src">Approved by authority 00:41 · Near LPU</p>
+        </article>
+        <article class="story s-corr">
+          <span class="stamp corr">Corroborated</span>
+          <h3>Waterlogging on Phagwara–Jalandhar road</h3>
+          <p>Three independent reports, consistent location. Avoid the underpass.</p>
+          <p class="src">3 reports · last 00:58</p>
+        </article>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="Act now">
+      <p class="label"><span class="n">02</span> Act now</p>
+      <div class="act">
+        <a class="primary" href="#"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><div class="t">I'm witnessing an emergency <span>→</span></div><p class="d">Speak, type or photograph it. Get a verified handoff for 112.</p></a>
+        <a href="#"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/></svg></span><div class="t">I received a message <span>→</span></div><p class="d">Check a forward, screenshot or PDF against official bulletins.</p></a>
+        <a href="#"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div class="t">Watch an instruction get revoked <span>30s</span></div><p class="d">A live demo of an action that updates itself.</p></a>
+      </div>
+
+      <section class="mesh" aria-labelledby="mesh-h">
+        <div class="top"><span>No internet? Mesh mode</span><span class="tag">ANDROID · EXPERIMENTAL</span></div>
+        <h4 id="mesh-h">Pass verified cards phone-to-phone over Bluetooth</h4>
+        <p>The SARTHI-112 Android app relays signed action cards between nearby phones with no internet, no SIM data and no sign-in. Every phone checks the signature before trusting a card.</p>
+        <ol>
+          <li>Open a card and tap <b>Share offline</b>.</li>
+          <li>Nearby SARTHI-112 phones receive and relay it.</li>
+          <li>Expired or forged cards are dropped automatically.</li>
+        </ol>
+        <a class="dl" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download Android app (APK)</a>
+        <p class="sha">SHA-256: 3f9a…c21e · v0.1.0 · unaudited</p>
+        <p class="attr">Built on protestchat, an open-source BLE mesh messenger (MIT licence), extended during this hackathon.</p>
+      </section>
+
+      <div class="ticket" aria-label="Example action card">
+        <div class="id"><span>ACTION CARD</span><span>SK-7Q2M-K9TD</span></div>
+        <h4>Move to Relief Centre B</h4>
+        <span class="stamp ok">Verified</span>
+        <ul class="checks">
+          <li><b class="ok">AUTHORITY</b>Matches Demo DDMA bulletin #4</li>
+          <li><b class="ok">TIME</b>Active, issued 23:52</li>
+          <li><b class="ok">PLACE</b>You are inside Zone A</li>
+          <li><b class="ok">LATEST</b>No newer update or cancel</li>
+        </ul>
+        <div class="validity"><span>VALID</span><span class="bar"><i></i></span><span>16:39:12</span></div>
+      </div>
+
+      <div class="nums">
+        <p class="label"><span class="n">03</span> Emergency numbers</p>
+        <table>
+          <tr><td><a href="tel:112">Unified emergency</a></td><td>112</td></tr>
+          <tr><td><a href="tel:100">Police</a></td><td>100</td></tr>
+          <tr><td><a href="tel:101">Fire</a></td><td>101</td></tr>
+          <tr><td><a href="tel:108">Ambulance (most states)</a></td><td>108</td></tr>
+          <tr><td><a href="tel:1098">Child helpline</a></td><td>1098</td></tr>
+        </table>
+        <p class="fine">Verify locally. No alert does not mean safe.</p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="principle" aria-label="How SARTHI-112 decides">
+    <div><p class="k">I · GEMINI</p><p class="v">understands the chaos</p></div>
+    <div><p class="k">II · EVIDENCE</p><p class="v">verifies every claim</p></div>
+    <div><p class="k">III · RULES</p><p class="v">decide the action</p></div>
+    <div><p class="k">IV · HUMANS</p><p class="v">act. Status stays live.</p></div>
+  </section>
+
+  <footer>SARTHI-112 · No sign-in · Photos &amp; voice processed once, never stored · Demo authorities are simulated</footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <b>● STATUS CHANGED · 01:21</b>
+  <p>"Move to Relief Centre A" was superseded by Demo DDMA. New instruction: Relief Centre B.</p>
+</div>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Spotlight Card: track cursor
+  document.querySelectorAll('.story,.act a').forEach(el => el.addEventListener('pointermove', e => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  }));
+  if (reduce) return;
+  // Split/Blur Text on masthead (text nodes only, keeps <em>)
+  const h1 = document.querySelector('.mast h1'); let i = 0;
+  const split = n => { if (n.nodeType === 3) { const f = document.createDocumentFragment();
+      [...n.textContent].forEach(c => { const s = document.createElement('span'); s.className = 'ch';
+        s.textContent = c === ' ' ? ' ' : c; s.style.animationDelay = (i++ * 0.03) + 's'; s.setAttribute('aria-hidden','true'); f.appendChild(s); });
+      n.replaceWith(f); } else [...n.childNodes].forEach(split); };
+  h1.setAttribute('aria-label', h1.textContent.trim()); split(h1);
+  // Decrypted Text on ticket ID
+  const id = document.querySelector('.ticket .id span:last-child'); const target = id.textContent; const chars = 'ABCDEFGHJKMNPQRSTVWXYZ0123456789';
+  let t = 0; const scr = setInterval(() => { id.textContent = [...target].map((c, k) => c === '-' || k < t ? c : chars[Math.random()*chars.length|0]).join(''); if (++t > target.length) clearInterval(scr); }, 45);
+  // Count Up on validity countdown
+  const v = document.querySelector('.validity span:last-child'); let secs = 16*3600 + 39*60 + 12;
+  setInterval(() => { secs--; const h = String(secs/3600|0).padStart(2,'0'), m = String((secs%3600)/60|0).padStart(2,'0'), s = String(secs%60).padStart(2,'0'); v.textContent = `${h}:${m}:${s}`; }, 1000);
+  // Tilted Card on lead
+  const lead = document.querySelector('.lead');
+  lead.addEventListener('pointermove', e => { const r = lead.getBoundingClientRect(); const x = (e.clientX - r.left)/r.width - .5, y = (e.clientY - r.top)/r.height - .5;
+    lead.style.transform = `perspective(900px) rotateX(${-y*2.5}deg) rotateY(${x*2.5}deg)`; });
+  lead.addEventListener('pointerleave', () => lead.style.transform = '');
+  // Live revocation toast (demo of the polling update)
+  setTimeout(() => document.getElementById('toast').classList.add('show'), 3500);
+  setTimeout(() => document.getElementById('toast').classList.remove('show'), 11000);
+})();
+</script>
+
+<nav class="bottom" aria-label="Emergency actions">
+  <a class="b112" href="tel:112">Call 112</a>
+  <a class="brep" href="#">Report</a>
+</nav>
+</body>
+</html>

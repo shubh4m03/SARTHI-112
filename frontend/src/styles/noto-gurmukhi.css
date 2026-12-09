@@ -1,0 +1,9 @@
+/* Loaded lazily by src/lib/i18n.tsx when Punjabi is selected. Gurmukhi subset only. */
+@font-face {
+  font-family: 'Noto Sans Gurmukhi Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-sans-gurmukhi/files/noto-sans-gurmukhi-gurmukhi-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0951-0952,U+0964-0965,U+0A01-0A76,U+200C-200D,U+20B9,U+25CC,U+262C,U+A830-A839;
+}

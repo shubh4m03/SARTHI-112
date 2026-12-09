@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#14213d" />
+    <meta name="theme-color" content="#14161a" />
     <link rel="stylesheet" href="/shell.css" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SARTHI-112" />
@@ -22,45 +22,79 @@
   <body>
     <!-- Static shell: readable and usable without JavaScript. React's createRoot replaces it on load. -->
     <div id="root"><div class="static-shell">
-      <header class="shell-header">
-        <a class="shell-brand" href="/">SARTHI-112</a>
-        <a class="shell-sos" href="tel:112">Call 112</a>
+      <a class="skip" href="#main">Skip to content</a>
+      <header>
+      <div class="util">
+        <div class="wrap">
+          <nav aria-label="Primary"><a href="/">Bulletin</a><a href="/witness">Witness</a><a href="/check">Check a message</a><a href="/offline">Offline help</a></nav>
+          <a class="shell-sos call" href="tel:112"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call 112</a>
+        </div>
+      </div>
+      <div class="mast">
+        <div class="wrap">
+          <p class="kicker">Verified emergency actions · India</p>
+          <p class="title"><a href="/">SARTHI-112 <em>Live&nbsp;Bulletin</em></a></p>
+          <p class="edition"><span><span class="live-dot" aria-hidden="true"></span><b>Static edition</b></span><span>Every status re-verified on view</span></p>
+        </div>
+      </div>
       </header>
-      <noscript><p class="shell-noscript">SARTHI-112 needs JavaScript for analysis. In an emergency call 112 now.</p></noscript>
-      <main>
-        <h1>Information goes stale. Actions shouldn't.</h1>
-        <p class="shell-lead">SARTHI-112 turns emergency chaos into verified actions that update, expire and revoke themselves, even after they've been shared.</p>
-        <section aria-labelledby="decides-heading">
-          <h2 id="decides-heading">How SARTHI-112 decides</h2>
-          <ol>
-            <li>Gemini understands: it reads messy text, voice and photos into structured evidence.</li>
-            <li>Evidence verifies: quotes, GPS and official alert chains are checked without AI.</li>
-            <li>Rules decide: a fixed risk policy chooses the action.</li>
-            <li>Humans act: you and the 112 operator make the call.</li>
-          </ol>
-        </section>
-        <nav aria-label="Start">
-          <ul class="shell-links">
-            <li><a href="/demo">Watch an instruction get revoked</a></li>
-            <li><a href="/witness">Report an emergency</a></li>
-            <li><a href="/check">Check a forwarded message</a></li>
-            <li><a href="/offline">Offline help</a></li>
-          </ul>
-        </nav>
-        <section aria-labelledby="numbers-heading">
-          <h2 id="numbers-heading">Emergency numbers in India</h2>
-          <p>Verify locally: numbers and coverage differ by state.</p>
-          <ul class="shell-numbers">
-            <li><a href="tel:112">112</a> National emergency number: police, fire and ambulance</li>
-            <li><a href="tel:100">100</a> Police</li>
-            <li><a href="tel:101">101</a> Fire</li>
-            <li><a href="tel:108">108</a> Ambulance (in most states)</li>
-            <li><a href="tel:1070">1070</a> State disaster control room</li>
-            <li><a href="tel:0111078">011-1078</a> NDMA control room (landline)</li>
-            <li><a href="tel:1098">1098</a> Child helpline</li>
-          </ul>
-        </section>
+      <main id="main" class="wrap">
+        <noscript><p><span class="shell-noscript">SARTHI-112 needs JavaScript for analysis. In an emergency call 112 now.</span></p></noscript>
+        <div class="grid">
+          <section class="col-main" aria-label="About SARTHI-112">
+            <p class="label"><span class="n">01</span> Lead · About</p>
+            <article class="lead">
+              <h1>Information goes stale. Actions shouldn't.</h1>
+              <p class="dek">SARTHI-112 turns emergency chaos into verified actions that update, expire and revoke themselves, even after they've been shared.</p>
+              <p class="meta"><span>No sign-in</span><span>Photos &amp; voice processed once, never stored</span><span>Not a dispatch service: call 112</span></p>
+            </article>
+            <section class="ruled" aria-labelledby="decides-heading">
+              <h2 id="decides-heading" class="label"><span class="n">02</span> How SARTHI-112 decides</h2>
+              <ol>
+                <li>Gemini understands: it reads messy text, voice and photos into structured evidence.</li>
+                <li>Evidence verifies: quotes, GPS and official alert chains are checked without AI.</li>
+                <li>Rules decide: a fixed risk policy chooses the action.</li>
+                <li>Humans act: you and the 112 operator make the call.</li>
+              </ol>
+            </section>
+          </section>
+          <div class="col-side">
+            <h2 class="label" id="act-heading"><span class="n">03</span> Act now</h2>
+            <nav class="act" aria-labelledby="act-heading">
+              <a class="primary" href="/witness"><span class="t">I'm witnessing an emergency <span aria-hidden="true">→</span></span><span class="d">Speak, type or photograph it. Get a verified handoff for 112.</span></a>
+              <a href="/check"><span class="t">I received a message <span aria-hidden="true">→</span></span><span class="d">Check a forward, screenshot or PDF against official bulletins.</span></a>
+              <a href="/demo"><span class="t">Watch an instruction get revoked <span aria-hidden="true">30s</span></span><span class="d">A live demo of an action that updates itself.</span></a>
+              <a href="/offline"><span class="t">Offline help <span aria-hidden="true">→</span></span><span class="d">Call 112, numbers and phone panic shortcuts. Works without internet.</span></a>
+            </nav>
+            <section class="nums" aria-labelledby="numbers-heading">
+              <h2 id="numbers-heading" class="label"><span class="n">04</span> Emergency numbers in India</h2>
+          <table>
+            <tr><td><a href="tel:112">National emergency number</a></td><td>112</td></tr>
+            <tr><td><a href="tel:100">Police</a></td><td>100</td></tr>
+            <tr><td><a href="tel:101">Fire</a></td><td>101</td></tr>
+            <tr><td><a href="tel:108">Ambulance (most states)</a></td><td>108</td></tr>
+            <tr><td><a href="tel:1070">State disaster control room</a></td><td>1070</td></tr>
+            <tr><td><a href="tel:0111078">NDMA control room (landline)</a></td><td>011-1078</td></tr>
+            <tr><td><a href="tel:1098">Child helpline</a></td><td>1098</td></tr>
+          </table>
+          <p class="fine">Verify locally: numbers and coverage differ by state. No alert does not mean safe.</p>
+            </section>
+          </div>
+        </div>
       </main>
+      <div class="wrap">
+        <section class="principle" aria-label="How SARTHI-112 decides">
+          <div><p class="k">I · GEMINI</p><p class="v">understands the chaos</p></div>
+          <div><p class="k">II · EVIDENCE</p><p class="v">verifies every claim</p></div>
+          <div><p class="k">III · RULES</p><p class="v">decide the action</p></div>
+          <div><p class="k">IV · HUMANS</p><p class="v">act. Status stays live.</p></div>
+        </section>
+        <footer>SARTHI-112 · No sign-in · Photos &amp; voice processed once, never stored · Demo authorities are simulated</footer>
+      </div>
+      <nav class="bottom" aria-label="Emergency actions">
+        <a class="shell-sos b112" href="tel:112">Call 112</a>
+        <a class="brep" href="/witness">Report</a>
+      </nav>
     </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

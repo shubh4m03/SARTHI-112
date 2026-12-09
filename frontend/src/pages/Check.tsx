@@ -2,13 +2,22 @@ import { MapPin } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PrivacyNotice } from '@/components/AiMeta'
+import { StampGlyph } from '@/components/bulletin/Stamp'
+import { StepList as FormSteps } from '@/components/bulletin/StepList'
+import { useC, type CKey } from '@/components/card/strings'
 import { CharCounter } from '@/components/CharCounter'
 import { StepList } from '@/components/Motion'
 import { Button } from '@/components/ui/button'
+import { FileUpload } from '@/components/ui/file-upload'
+import { Textarea } from '@/components/ui/input'
+import { OUTLINE, Panel, PRIMARY, StepHeading } from '@/components/witness/ui'
 import { ApiError, checkMessage, type SampleId } from '@/lib/api'
 import { useI18n, type StringKey } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 
 const MAX = 2000
+const MAX_FILE = 5 * 1024 * 1024
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 /**
  * Sample forwards. Each has a server-side id: while the text is untouched the id is sent, and the
@@ -30,6 +39,9 @@ export type BusyCheckState = { ownText: string }
 type Geo = { lat: number; lng: number; accuracy_m: number }
 type GeoState = { kind: 'idle' } | { kind: 'asking' } | { kind: 'ok'; geo: Geo } | { kind: 'denied' }
 
+/** What the drop zone holds. A text file fills the message box; a photo is a local reference only (never sent). */
+type Upload = { file: File; previewUrl: string | null; note: CKey } | { file: null; note: CKey | null }
+
 const STEPS: StringKey[] = ['stepUnderstand', 'stepChecking', 'stepDeciding']
 
 export function ProgressSteps({ active }: { active: number }) {
@@ -44,8 +56,53 @@ export function ProgressSteps({ active }: { active: number }) {
   )
 }
 
+function Header() {
+  const { t } = useI18n()
+  const { c } = useC()
+  // No bottom rule: the step list below opens with its own 1px rule (no doubled rules).
+  return (
+    <header className="grid gap-3">
+      <p className="label-caps text-muted">{c('kindCheck')}</p>
+      <h1 id="check-title" className="font-serif text-lead font-normal text-ink">
+        {t('checkTitle')}
+      </h1>
+      <p className="max-w-[60ch] text-dek text-muted">{t('checkIntro')}</p>
+    </header>
+  )
+}
+
+/** 03 Result: what happens after Check, as a ruled list. While the check runs it shows live progress. */
+function ResultColumn({ active }: { active: number | null }) {
+  const { t } = useI18n()
+  const { c } = useC()
+  return (
+    <section aria-labelledby="check-result-h" className="grid content-start gap-3.5">
+      <StepHeading n={3} id="check-result-h">
+        {c('stepResult')}
+      </StepHeading>
+      <Panel>
+        {active === null ? (
+          <ol className="grid border-t border-ink">
+            {STEPS.map((k, i) => (
+              <li key={k} className="grid grid-cols-[2.5rem_1fr] gap-3 border-b border-rule py-[7px] text-[15px] text-body">
+                <span aria-hidden="true" className="font-mono text-xs text-muted">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <span>{t(k)}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <ProgressSteps active={active} />
+        )}
+      </Panel>
+    </section>
+  )
+}
+
 export default function Check() {
   const { t } = useI18n()
+  const { c } = useC()
   const navigate = useNavigate()
   const [text, setText] = useState('')
   // A picked sample; dropped as soon as the user edits the text (then it is their own input).
@@ -54,6 +111,7 @@ export default function Check() {
   const [busy, setBusy] = useState(false)
   const [step, setStep] = useState(0)
   const [error, setError] = useState<StringKey | null>(null)
+  const [upload, setUpload] = useState<Upload>({ file: null, note: null })
   const errorRef = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
@@ -69,6 +127,31 @@ export default function Check() {
   useEffect(() => {
     if (error) errorRef.current?.focus()
   }, [error])
+
+  // The photo preview is a local object URL: release it when it is replaced or the page goes.
+  const previewUrl = upload.file ? upload.previewUrl : null
+  useEffect(() => {
+    if (!previewUrl) return
+    return () => URL.revokeObjectURL(previewUrl)
+  }, [previewUrl])
+
+  async function pickFile(file: File) {
+    if (file.size > MAX_FILE) return setUpload({ file: null, note: 'uploadTooBig' })
+    const isText = file.type === 'text/plain' || /\.txt$/i.test(file.name)
+    if (isText) {
+      const body = await file.text()
+      setText(body.slice(0, MAX))
+      setSampleId(null)
+      setUpload({ file, previewUrl: null, note: 'uploadTextFilled' })
+      return
+    }
+    if (IMAGE_TYPES.includes(file.type)) {
+      const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null
+      setUpload({ file, previewUrl: url, note: 'uploadPhotoNote' })
+      return
+    }
+    setUpload({ file: null, note: 'uploadUnsupported' })
+  }
 
   function askLocation() {
     if (!('geolocation' in navigator)) {
@@ -109,97 +192,154 @@ export default function Check() {
     }
   }
 
+  const formSteps = [c('stepPaste'), c('stepReview'), c('stepResult')]
+
   if (busy) {
     return (
-      <section aria-labelledby="check-title" className="grid max-w-2xl gap-6">
-        <h1 id="check-title" className="font-serif text-3xl font-semibold">
-          {t('checkTitle')}
-        </h1>
-        <ProgressSteps active={step} />
+      <section aria-labelledby="check-title" className="grid gap-8">
+        <Header />
+        <FormSteps steps={formSteps} current={2} label={c('stepsLabel')} />
+        <div className="desk:grid desk:grid-cols-12 desk:gap-x-8">
+          <div className="desk:col-span-8">
+            <ResultColumn active={step} />
+          </div>
+        </div>
       </section>
     )
   }
 
   return (
-    <section aria-labelledby="check-title" className="grid max-w-2xl gap-6">
-      <div className="grid gap-2">
-        <h1 id="check-title" className="font-serif text-3xl font-semibold">
-          {t('checkTitle')}
-        </h1>
-        <p className="text-lg text-ink-soft">{t('checkIntro')}</p>
-      </div>
+    <section aria-labelledby="check-title" className="grid gap-8">
+      <Header />
+      <FormSteps steps={formSteps} current={text.trim() ? 1 : 0} label={c('stepsLabel')} />
 
-      <form onSubmit={submit} className="grid gap-5" noValidate>
-        <div className="grid gap-2">
-          <label htmlFor="msg" className="text-lg font-semibold">
-            {t('pasteLabel')}
-          </label>
-          <textarea
-            id="msg"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value.slice(0, MAX))
-              setSampleId(null)
-            }}
-            maxLength={MAX}
-            rows={6}
-            aria-describedby="msg-count msg-privacy"
-            className="w-full rounded-xl border-2 border-line bg-surface p-3 text-lg"
-          />
-          <CharCounter id="msg-count" used={text.length} max={MAX} label={t('charsLeft')} />
-          <PrivacyNotice id="msg-privacy" />
-        </div>
+      <div className="grid gap-8 desk:grid-cols-12 desk:items-start desk:gap-x-8">
+        <form onSubmit={submit} className="grid gap-8 desk:col-span-8" noValidate>
+          <section aria-labelledby="check-paste-h" className="grid gap-3.5">
+            <StepHeading n={1} id="check-paste-h">
+              {c('stepPaste')}
+            </StepHeading>
+            <Panel className="grid gap-5">
+              <div className="grid gap-2">
+                <label htmlFor="msg" className="font-serif text-card text-ink">
+                  {t('pasteLabel')}
+                </label>
+                <Textarea
+                  id="msg"
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value.slice(0, MAX))
+                    setSampleId(null)
+                  }}
+                  maxLength={MAX}
+                  rows={6}
+                  aria-describedby="msg-count msg-privacy"
+                  className="border-[1.5px] border-ink bg-paper"
+                />
+                <CharCounter id="msg-count" used={text.length} max={MAX} label={t('charsLeft')} />
+                <PrivacyNotice id="msg-privacy" />
+              </div>
 
-        <fieldset className="grid gap-2">
-          <legend className="mb-2 font-semibold">{t('trySample')}</legend>
-          <div className="flex flex-wrap gap-2">
-            {SAMPLES.map((s) => (
+              <fieldset className="grid gap-2 border-t border-rule pt-3">
+                <legend className="label-caps float-left mb-2 w-full text-muted">{t('trySample')}</legend>
+                <div className="flex flex-wrap gap-2">
+                  {SAMPLES.map((s) => (
+                    <Button
+                      key={s.key}
+                      variant="outline"
+                      className={OUTLINE}
+                      onClick={() => {
+                        setText(s.text)
+                        setSampleId(s.id)
+                      }}
+                    >
+                      {t(s.key)}
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+
+              {/* A UI wrapper around the text flow: nothing here is uploaded. A text file fills the box above;
+                  a photo of a printed notice is shown only on this phone so its words can be typed in. */}
+              <div className="grid gap-3 border-t border-rule pt-3">
+                <FileUpload
+                  id="notice-file"
+                  label={c('uploadLabel')}
+                  hint={c('uploadHint')}
+                  accept="image/jpeg,image/png,image/webp,text/plain,.txt"
+                  file={upload.file}
+                  onFile={(f) => void pickFile(f)}
+                  onClear={() => setUpload({ file: null, note: null })}
+                  clearLabel={c('uploadClear')}
+                  className="[&>label]:rounded-[2px] [&>label]:border-[1.5px] [&>label]:border-ink [&>label]:bg-paper"
+                />
+                <output data-testid="upload-note" className="block text-[15px] text-body">
+                  {upload.note ? c(upload.note) : ''}
+                </output>
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt={c('uploadPhotoAlt')}
+                    className="block max-h-80 w-auto max-w-full rounded-[2px] border-2 border-ink"
+                  />
+                )}
+              </div>
+            </Panel>
+          </section>
+
+          <section aria-labelledby="check-review-h" className="grid gap-3.5">
+            <StepHeading n={2} id="check-review-h">
+              {c('stepReview')}
+            </StepHeading>
+            <Panel className="grid gap-4">
+              <p id="loc-explain" className="text-[15px] text-body">
+                {t('locationExplain')}
+              </p>
+              <div>
+                <Button
+                  variant="outline"
+                  className={OUTLINE}
+                  onClick={askLocation}
+                  aria-describedby="loc-explain"
+                  disabled={geo.kind === 'asking'}
+                >
+                  <MapPin aria-hidden="true" className="size-5" />
+                  {t('useLocation')}
+                </Button>
+              </div>
+              <output className="block font-mono text-xs uppercase tracking-[0.04em] text-muted">
+                {geo.kind === 'ok' && `${t('locationOk')} ${geo.geo.accuracy_m} m.`}
+                {geo.kind === 'denied' && t('locationDenied')}
+              </output>
+
+              {error && (
+                <p
+                  ref={errorRef}
+                  tabIndex={-1}
+                  role="alert"
+                  className="flex items-start gap-2 rounded-[2px] border-2 border-ink border-l-8 border-l-st-conflict bg-surface p-4 font-semibold text-ink"
+                >
+                  <StampGlyph status="CONFLICT" className="mt-1 text-st-conflict" />
+                  {t(error)}
+                </p>
+              )}
+
               <Button
-                key={s.key}
-                variant="outline"
-                onClick={() => {
-                  setText(s.text)
-                  setSampleId(s.id)
-                }}
+                type="submit"
+                size="lg"
+                disabled={!text.trim()}
+                className={cn('min-h-14 w-full text-lg', PRIMARY)}
               >
-                {t(s.key)}
+                {t('submitCheck')}
               </Button>
-            ))}
-          </div>
-        </fieldset>
+            </Panel>
+          </section>
+        </form>
 
-        <div className="grid gap-2 rounded-xl border border-line bg-surface p-4">
-          <p id="loc-explain" className="text-base text-ink-soft">
-            {t('locationExplain')}
-          </p>
-          <div>
-            <Button
-              variant="outline"
-              onClick={askLocation}
-              aria-describedby="loc-explain"
-              disabled={geo.kind === 'asking'}
-            >
-              <MapPin aria-hidden="true" className="size-5" />
-              {t('useLocation')}
-            </Button>
-          </div>
-          <output className="block text-base">
-            {geo.kind === 'ok' && `${t('locationOk')} ${geo.geo.accuracy_m} m.`}
-            {geo.kind === 'denied' && t('locationDenied')}
-          </output>
+        <div className="desk:col-span-4">
+          <ResultColumn active={null} />
         </div>
-
-        {error && (
-          <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-xl border-2 border-st-conflict bg-surface p-3 font-semibold text-st-conflict">
-            <span aria-hidden="true">⚠ </span>
-            {t(error)}
-          </p>
-        )}
-
-        <Button type="submit" size="lg" disabled={!text.trim()}>
-          {t('submitCheck')}
-        </Button>
-      </form>
+      </div>
     </section>
   )
 }

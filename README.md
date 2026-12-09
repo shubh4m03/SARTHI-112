@@ -26,6 +26,16 @@ ERSS **112** is India's single emergency number. In the first minutes of a crash
 
 The **Call 112** button is in the sticky header of every screen from first paint, including loading, error and expired-link states. It is never disabled, delayed or animated. The app **never claims to dispatch help.**
 
+## Screenshots
+
+The "Live Bulletin" design (see [docs/design.md](docs/design.md) and [design/home-reference.html](design/home-reference.html)):
+
+| Home, desktop | Home, phone | Shared card |
+|---|---|---|
+| ![Home at 1440 px](docs/screenshots/home-1440-light.png) | ![Home at 390 px](docs/screenshots/home-390-light.png) | ![Shared action card](docs/screenshots/card-1440-light.png) |
+
+All screens, at 390 and 1440 px in light and dark: [docs/screenshots/](docs/screenshots/).
+
 ## How it works
 
 ```mermaid
