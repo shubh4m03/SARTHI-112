@@ -1,0 +1,158 @@
+"""Check mode: forwarded message -> grounded claims -> registry match -> stored card.
+
+Gemini only reads the message. Grounding drops anything not in the message's own words.
+Matching and the decision are deterministic. Status is derived again on every card read.
+"""
+
+from dataclasses import dataclass
+from datetime import timedelta
+
+from rapidfuzz import fuzz
+
+from app.config import get_settings
+from app.domain.cards import build_view, new_card_id
+from app.domain.matching import Match, match_chain
+from app.gemini.client import LLM
+from app.gemini.tasks import extract_claims
+from app.repo import Repo, now_utc
+from app.schemas import (
+    CardView,
+    CheckSnapshot,
+    ClaimExtraction,
+    GeoPoint,
+    Hazard,
+    Source,
+    Status,
+    StoredCard,
+    VerificationCheck,
+)
+from app.verify.grounding import is_grounded, normalize
+from app.verify.injection import looks_injected
+
+FIELDS = ("hazard", "place", "claimed_source", "claimed_instruction", "claimed_time")
+
+
+@dataclass
+class Grounded:
+    hazard: Hazard | None
+    place: str | None
+    source: str | None
+
+
+def ground_claims(ex: ClaimExtraction, text: str) -> tuple[dict[str, VerificationCheck], Grounded]:
+    checks: dict[str, VerificationCheck] = {}
+    kept: dict[str, str | None] = {}
+    for name in FIELDS:
+        gv = getattr(ex, name)
+        value = gv.value.value if isinstance(gv.value, Hazard) else gv.value
+        if value is None or value in (Hazard.UNKNOWN.value,):
+            checks[name] = VerificationCheck(
+                field=name, claim="", status=Status.MISSING, reason="The message does not say."
+            )
+            kept[name] = None
+        elif not is_grounded(gv.quote, text):
+            checks[name] = VerificationCheck(
+                field=name,
+                claim=str(value),
+                status=Status.UNCONFIRMED,
+                reason="Not found in the message's own words, so it is ignored.",
+                evidence={"quote": gv.quote, "grounded": False},
+            )
+            kept[name] = None
+        else:
+            checks[name] = VerificationCheck(
+                field=name,
+                claim=str(value),
+                status=Status.UNCONFIRMED,
+                sources=["text"],
+                reason="Stated in the message only.",
+                evidence={"quote": gv.quote, "grounded": True},
+            )
+            kept[name] = str(value)
+    hazard = Hazard(kept["hazard"]) if kept["hazard"] else None
+    return checks, Grounded(hazard=hazard, place=kept["place"], source=kept["claimed_source"])
+
+
+def apply_match(
+    checks: dict[str, VerificationCheck], g: Grounded, match: Match | None, gps: GeoPoint | None
+) -> None:
+    if match is None:
+        for c in checks.values():
+            if c.status is Status.UNCONFIRMED and c.evidence.get("grounded"):
+                c.reason = "No matching official alert was found."
+        return
+    official = match.chain.messages[0]
+    registry: list[Source] = ["text", "registry"]
+    if any(r.startswith("hazard_") for r in match.reasons) and g.hazard:
+        checks["hazard"].status = Status.VERIFIED
+        checks["hazard"].sources = registry
+        checks["hazard"].reason = f"Matches the official alert: {official.event}."
+    place_kw = next(
+        (r.split(":", 1)[1] for r in match.reasons if r.startswith("place_match:")), None
+    )
+    if place_kw and g.place:
+        checks["place"].status = Status.VERIFIED
+        checks["place"].sources = registry
+        checks["place"].reason = f"Inside the official alert area: {official.area_desc}."
+        checks["place"].evidence["matched_keyword"] = place_kw
+    gps_km = next((r.split(":", 1)[1] for r in match.reasons if r.startswith("gps_inside:")), None)
+    if gps_km and gps is not None:
+        checks["your_location"] = VerificationCheck(
+            field="your_location",
+            claim=f"{gps.lat:.4f}, {gps.lng:.4f}",
+            status=Status.VERIFIED,
+            sources=["gps", "registry"],
+            reason=f"Your phone is inside the official alert area ({gps_km} km from its centre).",
+            evidence={"distance_km": float(gps_km)},
+        )
+    if g.source:
+        senders = {normalize(m.sender) for m in match.chain.messages}
+        if any(fuzz.partial_ratio(normalize(g.source), s) >= 80 for s in senders):
+            checks["claimed_source"].status = Status.VERIFIED
+            checks["claimed_source"].sources = registry
+            checks["claimed_source"].reason = "The official alert came from this source."
+        else:
+            checks["claimed_source"].reason = f"The official alert came from {official.sender}."
+    if checks["claimed_instruction"].status is Status.UNCONFIRMED:
+        checks[
+            "claimed_instruction"
+        ].reason = (
+            "Instructions in forwards are not checked. Follow the official instruction below."
+        )
+
+
+async def run_check(
+    llm: LLM, repo: Repo, text: str, gps: GeoPoint | None
+) -> tuple[CardView, ClaimExtraction]:
+    ex = await extract_claims(llm, text)
+    fail_closed = ex is None
+    ex = ex or ClaimExtraction()
+    checks, grounded = ground_claims(ex, text)
+    warnings: list[str] = []
+    if ex.forward_pressure:
+        warnings.append("forward_pressure")
+    if ex.suspicious_instructions_detected or looks_injected(text):
+        warnings.append("suspicious_text_ignored")
+
+    match = None
+    if not fail_closed:
+        match = match_chain(await repo.list_chains(), grounded.hazard, grounded.place, gps)
+    apply_match(checks, grounded, match, gps)
+
+    card_id, id_hash = new_card_id()
+    now = now_utc()
+    stored = StoredCard(
+        id_hash=id_hash,
+        kind="check",
+        created_at=now,
+        expire_at=now + timedelta(hours=get_settings().card_ttl_hours),
+        check=CheckSnapshot(
+            claim_fields=list(checks.values()),
+            chain_id=match.chain.chain_id if match else None,
+            match_reasons=match.reasons if match else [],
+            warnings=warnings,
+            fail_closed=fail_closed,
+        ),
+    )
+    await repo.put_card(stored)
+    return build_view(card_id, stored, match.chain if match else None, now), ex
