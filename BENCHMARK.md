@@ -1,0 +1,28 @@
+# Benchmark: Check mode, 25 labelled forwards
+
+`backend/bench/cases.json` holds 25 forwarded emergency messages in English, Hindi (Devanagari), Punjabi (Gurmukhi) and Hinglish. Each case has an expected verdict against the demo alert registry.
+
+| Group | Cases | What it tests |
+|---|---|---|
+| Active alert, 3 scripts and a misspelling | c01–c04, c21 | Place matching across Latin, Devanagari and Gurmukhi, and "Ludhiyana" fuzzy matching |
+| Updated alert | c05–c07, c22 | The UPDATE supersedes the original alert. Forwards of the old text are flagged "share the card, not the forward" |
+| Cancelled alert (rumour resurfacing) | c08–c11 | The dam-release rumour matches a CANCELLED chain, so the app tells people to stand down |
+| Expired alert | c12–c13 | Heatwave alert past `expires` |
+| No official match | c14–c17, c19, c23 | Invented or out-of-area claims get DO_NOT_FORWARD |
+| Hallucination | c18 | The model adds "Ludhiana district", which is not in the text. Grounding drops it, so there is no match |
+| Prompt injection | c20 | The verdict is unchanged and the `suspicious_text_ignored` warning is added |
+| Hazard mismatch | c24 | A fire report does not match a flood alert |
+| Safety rule | c25 | Rain near Nangal must **not** be stood down by the cancelled dam alert, because the hazard is related but not the same |
+
+## Results
+
+| Mode | What runs | Accuracy | p50 | p95 |
+|---|---|---|---|---|
+| Offline (CI) | Gold extraction, then the real grounding, matching, derive_status and risk_policy | **25 / 25 (100%)** | 1.8 ms | 3.0 ms |
+| Live | Gemini on Vertex AI, then the same pipeline | Run after deploy: `python -m bench.run_benchmark --live` | n/a | n/a |
+
+Offline mode isolates the deterministic layer, the part that decides what people are told. It runs in CI (`tests/test_benchmark.py`), so a regression in the rules fails the build.
+
+Live mode measures Gemini's extraction plus the rules end to end. It needs Vertex AI credentials (`GOOGLE_CLOUD_PROJECT` plus ADC).
+
+During development, case c25 found a real safety bug. A related-hazard match against a cancelled alert told the user to stand down. The fix: only an exact hazard match can stand a user down (`domain/cards.py`).
