@@ -1,6 +1,8 @@
 import { HomeActNow } from '@/components/home/HomeActNow'
 import { HomeFeed } from '@/components/home/HomeFeed'
+import { EarlierToday } from '@/components/home/EarlierToday'
 import { useHomeStrings } from '@/components/home/homeStrings'
+import { feedFrom, useLiveHeadlines } from '@/components/home/liveHeadlines'
 import { SEED_LEAD, SEED_STORIES, type BulletinHeadline } from '@/data/seedHeadlines'
 import type { AndroidApk } from '@/lib/api'
 
@@ -23,8 +25,12 @@ export type HomeProps = {
  * stories on the left 8; Act now, mesh mode, the example card and the numbers on the right 4. Under
  * 900px it reads top to bottom. The shell adds the principle strip, footer and the Call 112 bar.
  */
-export default function Home({ headlines = SEED_FEED, apk }: HomeProps) {
+export default function Home({ headlines, apk }: HomeProps) {
   const { h } = useHomeStrings()
+  const live = useLiveHeadlines()
+  // Explicit headlines (tests, previews) win; then the live feed; the simulated seed until it arrives.
+  const feed = headlines ?? (live?.data ? feedFrom(live.data) : SEED_FEED)
+  const earlier = headlines === undefined ? (live?.data?.earlier ?? []) : []
   return (
     <>
       <div className="mb-6 border-b border-rule pb-5 text-center desk:mb-8">
@@ -34,7 +40,10 @@ export default function Home({ headlines = SEED_FEED, apk }: HomeProps) {
         <p className="mx-auto mt-2 max-w-[70ch] text-[0.9375rem] text-muted">{h.subline}</p>
       </div>
       <div className="desk:grid desk:grid-cols-12 desk:gap-x-8">
-        <HomeFeed headlines={headlines} />
+        <div className="desk:col-span-8">
+          <HomeFeed headlines={feed} />
+          <EarlierToday items={earlier} />
+        </div>
         <HomeActNow apk={apk} />
       </div>
     </>

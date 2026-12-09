@@ -17,10 +17,20 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
 from app.domain.seed import seed_registry
+from app.headlines.seed import seed_headlines
 from app.logs import configure_logging
 from app.mesh import MESH_MARKER, inject_mesh_block, warn_if_misconfigured
 from app.repo import get_repo, now_utc
-from app.routers import app_config, cards, check, console, health, witness
+from app.routers import (
+    app_config,
+    cards,
+    check,
+    console,
+    console_headlines,
+    headlines,
+    health,
+    witness,
+)
 from app.security import SecurityHeadersMiddleware, limiter
 
 log = structlog.get_logger()
@@ -50,6 +60,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
             seeded = await seed_registry(repo, now_utc())
             log.info("registry_seeded", chains=seeded)
+            log.info("headlines_seeded", rows=await seed_headlines(repo, now_utc()))
         except Exception as exc:  # never block startup on the demo seed
             log.error("registry_seed_failed", error_type=type(exc).__name__)
     yield
@@ -108,6 +119,8 @@ def create_app() -> FastAPI:
         check.router,
         cards.router,
         console.router,
+        console_headlines.router,
+        headlines.router,
         witness.router,
     ):
         app.include_router(router, prefix="/api")

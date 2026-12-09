@@ -23,6 +23,8 @@ export interface BulletinHeadline {
   superseded?: { by: string; at: string }
   /** In-app link to the card, when there is one. */
   href?: string
+  /** In-app link shown as a separate "Open card" link (live headlines with a linked card). */
+  cardHref?: string
   /** True for demo content. Simulated items must show "simulated" in visible text. */
   simulated: boolean
 }

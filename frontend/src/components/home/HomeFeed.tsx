@@ -16,6 +16,14 @@ const en = (text: string) => <span lang="en">{text}</span>
 // 1.75rem / 1.08 from the article. Remove once Story keeps text-story (see report).
 const STORY_HEADLINE = '[&_h3]:text-[1.75rem] [&_h3]:leading-[1.08]'
 
+function OpenCard({ to }: { to: string }) {
+  return (
+    <Link to={to} className="mt-3 inline-block font-mono text-xs uppercase tracking-[0.08em] text-ink underline">
+      Open card →
+    </Link>
+  )
+}
+
 /**
  * "01 Lead · Official": the reference lead story (10px status stripe, big -6deg stamp) over a 2x2
  * grid of secondary stories (8px stripes; superseded ones struck through with "Replaced by").
@@ -27,7 +35,7 @@ export function HomeFeed({ headlines }: { headlines: readonly BulletinHeadline[]
   const labelId = useId()
   const [lead, ...rest] = headlines
   return (
-    <section aria-labelledby={lead ? headingId : labelId} data-testid="bulletin" className="desk:col-span-8">
+    <section aria-labelledby={lead ? headingId : labelId} data-testid="bulletin">
       <SectionLabel n={1} as="p" id={labelId}>
         {lead ? h.lead : h.bulletin}
       </SectionLabel>
@@ -40,7 +48,9 @@ export function HomeFeed({ headlines }: { headlines: readonly BulletinHeadline[]
             headline={lead.href ? <Link to={lead.href}>{en(lead.headline)}</Link> : en(lead.headline)}
             dek={lead.body ? en(lead.body) : undefined}
             meta={lead.meta?.map(en)}
-          />
+          >
+            {lead.cardHref && <OpenCard to={lead.cardHref} />}
+          </LeadStory>
           {rest.length > 0 && (
             <div className="mt-5 grid gap-4 desk:grid-cols-2">
               {rest.map((s) => (
@@ -54,7 +64,9 @@ export function HomeFeed({ headlines }: { headlines: readonly BulletinHeadline[]
                   source={s.source ? en(s.source) : undefined}
                   superseded={s.superseded ? { by: en(s.superseded.by), at: s.superseded.at } : undefined}
                   className={STORY_HEADLINE}
-                />
+                >
+                  {s.cardHref && <OpenCard to={s.cardHref} />}
+                </Story>
               ))}
             </div>
           )}

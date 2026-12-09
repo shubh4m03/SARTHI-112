@@ -18,7 +18,10 @@ from typing import TypeVar
 
 import structlog
 
+from app.headlines.models import Headline, ModerationEntry
 from app.repo.base import (
+    HEADLINE_KEEP,
+    MODLOG_KEEP,
     PURGE_EVERY_S,
     ChainConflict,
     ChainNotFound,
@@ -38,6 +41,10 @@ SCHEMA = (
     "id_hash TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS idx_cards_expires_at ON cards(expires_at)",
     "CREATE TABLE IF NOT EXISTS gemini_usage (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS headlines (id TEXT PRIMARY KEY, data TEXT NOT NULL, "
+    "expires_at TEXT NOT NULL, card_hash TEXT UNIQUE)",
+    "CREATE TABLE IF NOT EXISTS moderation_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, "
+    "data TEXT NOT NULL, at TEXT NOT NULL)",
 )
 PRAGMAS = (
     "PRAGMA journal_mode=WAL",
@@ -235,16 +242,90 @@ class SqliteRepo:
         self._last_purge = time.monotonic()
         moment = iso_utc(now)
         cutoff = usage_cutoff_day(now)
+        headline_cutoff = iso_utc(now - HEADLINE_KEEP)
+        log_cutoff = iso_utc(now - MODLOG_KEEP)
 
         def q(c: sqlite3.Connection) -> int:
             c.execute("BEGIN IMMEDIATE")
             try:
                 cards = c.execute("DELETE FROM cards WHERE expires_at <= ?", (moment,)).rowcount
                 usage = c.execute("DELETE FROM gemini_usage WHERE day < ?", (cutoff,)).rowcount
+                heads = c.execute(
+                    "DELETE FROM headlines WHERE expires_at <= ?", (headline_cutoff,)
+                ).rowcount
+                logs = c.execute("DELETE FROM moderation_log WHERE at <= ?", (log_cutoff,)).rowcount
             except BaseException:
                 c.execute("ROLLBACK")
                 raise
             c.execute("COMMIT")
-            return int(cards) + int(usage)
+            return int(cards) + int(usage) + int(heads) + int(logs)
 
         return await self._run(q)
+
+    # ------------------------------------------------------------------ headlines
+
+    async def put_headline(self, headline: Headline) -> None:
+        args = (
+            headline.id,
+            headline.model_dump_json(),
+            iso_utc(headline.expires_at),
+            headline.linked_card_hash,
+        )
+
+        def q(c: sqlite3.Connection) -> None:
+            c.execute(
+                "INSERT INTO headlines (id, data, expires_at, card_hash) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET data = excluded.data, "
+                "expires_at = excluded.expires_at",
+                args,
+            )
+
+        await self._run(q)
+
+    async def get_headline(self, headline_id: str) -> Headline | None:
+        def q(c: sqlite3.Connection) -> str | None:
+            row = c.execute("SELECT data FROM headlines WHERE id = ?", (headline_id,)).fetchone()
+            return None if row is None else str(row[0])
+
+        data = await self._run(q)
+        return None if data is None else Headline.model_validate_json(data)
+
+    async def list_headlines(self) -> list[Headline]:
+        def q(c: sqlite3.Connection) -> list[str]:
+            return [r[0] for r in c.execute("SELECT data FROM headlines ORDER BY rowid")]
+
+        return [Headline.model_validate_json(d) for d in await self._run(q)]
+
+    async def add_headline_for_card(self, headline: Headline) -> bool:
+        args = (
+            headline.id,
+            headline.model_dump_json(),
+            iso_utc(headline.expires_at),
+            headline.linked_card_hash,
+        )
+
+        def q(c: sqlite3.Connection) -> bool:
+            try:
+                c.execute(
+                    "INSERT INTO headlines (id, data, expires_at, card_hash) VALUES (?, ?, ?, ?)",
+                    args,
+                )
+            except sqlite3.IntegrityError:
+                return False
+            return True
+
+        return await self._run(q)
+
+    async def append_moderation(self, entry: ModerationEntry) -> None:
+        args = (entry.model_dump_json(), iso_utc(entry.at))
+
+        def q(c: sqlite3.Connection) -> None:
+            c.execute("INSERT INTO moderation_log (data, at) VALUES (?, ?)", args)
+
+        await self._run(q)
+
+    async def list_moderation(self) -> list[ModerationEntry]:
+        def q(c: sqlite3.Connection) -> list[str]:
+            return [r[0] for r in c.execute("SELECT data FROM moderation_log ORDER BY seq")]
+
+        return [ModerationEntry.model_validate_json(d) for d in await self._run(q)]

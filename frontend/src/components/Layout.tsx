@@ -6,8 +6,11 @@ import { PaperTexture } from '@/components/bulletin/PaperTexture'
 import { PrincipleStrip } from '@/components/bulletin/PrincipleStrip'
 import { Ticker, type TickerItem } from '@/components/bulletin/Ticker'
 import { UtilBar } from '@/components/bulletin/UtilBar'
+import { Toast } from '@/components/bulletin/Toast'
+import { changeMessage, HeadlinesContext, tickerFrom } from '@/components/home/liveHeadlines'
 import { SEED_TICKER } from '@/data/seedHeadlines'
 import { useI18n } from '@/lib/i18n'
+import { useHeadlines } from '@/lib/useHeadlines'
 
 export { Call112, type Call112Props } from '@/components/bulletin/Call112'
 
@@ -77,9 +80,34 @@ export type LayoutProps = Omit<ShellProps, 'children'>
 export function Layout(props: LayoutProps) {
   const { pathname } = useLocation()
   const home = pathname === '/'
+  if (home && props.ticker === undefined) return <LiveHome {...props} />
   return (
-    <Shell masthead={props.masthead ?? (home ? 'full' : 'compact')} ticker={props.ticker ?? (home ? SEED_TICKER : [])} edition={props.edition}>
+    <Shell masthead={props.masthead ?? (home ? 'full' : 'compact')} ticker={props.ticker ?? []} edition={props.edition}>
       <Outlet />
     </Shell>
+  )
+}
+
+/**
+ * Home with the live bulletin: polls /api/headlines and shares it with the page (context), the ticker
+ * and the edition line. Until the first good response (or if it never comes) the simulated seed shows.
+ * New verified items are announced politely; a seen VERIFIED item turning SUPERSEDED or REVOKED shows
+ * the status toast.
+ */
+function LiveHome(props: LayoutProps) {
+  const live = useHeadlines()
+  const { data, change, dismissChange, announcement } = live
+  return (
+    <HeadlinesContext.Provider value={live}>
+      <Shell masthead={props.masthead ?? 'full'} ticker={data ? tickerFrom(data) : SEED_TICKER} edition={props.edition ?? data?.edition}>
+        <Outlet />
+        <output aria-live="polite" data-testid="headlines-announcer" className="sr-only">
+          {announcement}
+        </output>
+        {change && (
+          <Toast key={change.key} at={change.at} message={changeMessage(change.title, change.status, change.replacedBy)} onClose={dismissChange} />
+        )}
+      </Shell>
+    </HeadlinesContext.Provider>
   )
 }

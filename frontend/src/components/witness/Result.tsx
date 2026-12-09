@@ -13,6 +13,7 @@ import { useW } from '@/lib/witnessStrings'
 import { buildEvidence, useClaimChecks } from './evidence'
 import { cardStamp, formatClock, formatElapsed, ticketId } from './helpers'
 import { responderUrl, ResponderLink } from './ResponderLink'
+import { ShareToBulletin } from './ShareToBulletin'
 import { OUTLINE, PRIMARY, StepHeading } from './ui'
 
 /** Golden-hour timer: calm count since the report, no flashing, not announced every second. */
@@ -200,6 +201,12 @@ export function Result({ data, transcript, photoUrl, startedAt, speakForMe, time
             key={data.analysis_token}
             token={data.analysis_token}
             onCreated={(cardId) => setLink({ token: data.analysis_token, cardId })}
+          />
+          <ShareToBulletin
+            key={`bulletin-${data.analysis_token}`}
+            token={data.analysis_token}
+            cardId={link && link.token === data.analysis_token ? link.cardId : null}
+            onCardCreated={(cardId) => setLink({ token: data.analysis_token, cardId })}
           />
           <Button variant="ghost" onClick={onReset} className="justify-self-start underline">
             {w('newReport')}

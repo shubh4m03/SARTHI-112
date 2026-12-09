@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.domain.cards import official_view
 from app.domain.registry import derive_status
 from app.domain.seed import seed_registry
+from app.headlines.seed import seed_headlines
 from app.repo import ChainConflict, Repo, get_repo, now_utc
 from app.schemas import (
     AlertChain,
@@ -112,4 +113,7 @@ async def cancel_chain(
 @router.post("/reset")
 async def reset(repo: Repo = Depends(get_repo)) -> dict[str, int]:
     """Restore the demo sample registry (for repeatable demos)."""
-    return {"chains": await seed_registry(repo, now_utc(), force=True)}
+    now = now_utc()
+    chains = await seed_registry(repo, now, force=True)
+    await seed_headlines(repo, now, force=True)
+    return {"chains": chains}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { SectionLabel, Stamp, statusStripe, type StampStatus } from '@/components/bulletin'
 import { cn } from '@/lib/utils'
+import { Moderation } from '@/components/console/Moderation'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/ui/input'
 import { ApiError, consoleApi, type ChainState, type OfficialView, type Severity } from '@/lib/api'
@@ -224,6 +225,7 @@ export default function Console() {
   const [draft, setDraft] = useState('')
   const [chains, setChains] = useState<OfficialView[] | null>(null)
   const [status, setStatus] = useState('')
+  const [tab, setTab] = useState<'chains' | 'moderation'>('chains')
 
   const load = useCallback(async (tok: string) => {
     try {
@@ -303,6 +305,22 @@ export default function Console() {
           </Button>
         </form>
       ) : (
+        <div className="grid gap-6">
+          <nav aria-label="Console sections" className="flex flex-wrap gap-2">
+            <Button variant={tab === 'chains' ? 'primary' : 'outline'} aria-pressed={tab === 'chains'} onClick={() => setTab('chains')}>
+              Alert chains
+            </Button>
+            <Button
+              variant={tab === 'moderation' ? 'primary' : 'outline'}
+              aria-pressed={tab === 'moderation'}
+              onClick={() => setTab('moderation')}
+            >
+              Moderation
+            </Button>
+          </nav>
+          {tab === 'moderation' ? (
+            <Moderation token={token} chains={chains} onStatus={setStatus} />
+          ) : (
         <div className="grid gap-8 desk:grid-cols-12 desk:items-start desk:gap-x-8">
           <aside
             aria-label="Desk controls"
@@ -364,6 +382,8 @@ export default function Console() {
                 ))}
               </ul>
             </div>
+          )}
+        </div>
           )}
         </div>
       )}

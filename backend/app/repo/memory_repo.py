@@ -4,7 +4,16 @@ import asyncio
 import time
 from datetime import datetime
 
-from app.repo.base import PURGE_EVERY_S, ChainConflict, ChainNotFound, now_utc, usage_cutoff_day
+from app.headlines.models import Headline, ModerationEntry
+from app.repo.base import (
+    HEADLINE_KEEP,
+    MODLOG_KEEP,
+    PURGE_EVERY_S,
+    ChainConflict,
+    ChainNotFound,
+    now_utc,
+    usage_cutoff_day,
+)
 from app.schemas import AlertChain, CapMessage, StoredCard
 
 
@@ -13,6 +22,8 @@ class MemoryRepo:
         self._chains: dict[str, AlertChain] = {}
         self._cards: dict[str, StoredCard] = {}
         self._usage: dict[str, int] = {}
+        self._headlines: dict[str, Headline] = {}
+        self._modlog: list[ModerationEntry] = []
         self._lock = asyncio.Lock()
         self._last_purge = time.monotonic()
 
@@ -72,4 +83,34 @@ class MemoryRepo:
         old_days = [d for d in self._usage if d < cutoff]
         for day in old_days:
             del self._usage[day]
-        return len(expired) + len(old_days)
+        stale = [k for k, h in self._headlines.items() if h.expires_at <= now - HEADLINE_KEEP]
+        for key in stale:
+            del self._headlines[key]
+        kept = [e for e in self._modlog if e.at > now - MODLOG_KEEP]
+        dropped = len(self._modlog) - len(kept)
+        self._modlog = kept
+        return len(expired) + len(old_days) + len(stale) + dropped
+
+    async def put_headline(self, headline: Headline) -> None:
+        self._headlines[headline.id] = headline
+
+    async def get_headline(self, headline_id: str) -> Headline | None:
+        return self._headlines.get(headline_id)
+
+    async def list_headlines(self) -> list[Headline]:
+        return list(self._headlines.values())
+
+    async def add_headline_for_card(self, headline: Headline) -> bool:
+        async with self._lock:
+            if any(
+                h.linked_card_hash == headline.linked_card_hash for h in self._headlines.values()
+            ):
+                return False
+            self._headlines[headline.id] = headline
+            return True
+
+    async def append_moderation(self, entry: ModerationEntry) -> None:
+        self._modlog.append(entry)
+
+    async def list_moderation(self) -> list[ModerationEntry]:
+        return list(self._modlog)

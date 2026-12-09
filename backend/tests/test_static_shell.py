@@ -35,7 +35,7 @@ def test_home_raw_html_has_content(shell_client):
     assert r.status_code == 200
     html = r.text
     assert "<h1>Information goes stale. Actions shouldn't.</h1>" in html
-    for href in ("/demo", "/witness", "/check", "/offline"):
+    for href in ("/witness", "/check", "/offline"):
         assert f'href="{href}"' in html
     _assert_usable_without_js(html)
 

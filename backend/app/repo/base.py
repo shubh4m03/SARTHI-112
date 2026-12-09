@@ -3,12 +3,16 @@
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Protocol
 
+from app.headlines.models import Headline, ModerationEntry
 from app.schemas import AlertChain, CapMessage, StoredCard
 
 # India Standard Time as a fixed offset (no tzdata dependency). Gemini usage days use IST.
 IST = timezone(timedelta(hours=5, minutes=30))
 USAGE_KEEP_DAYS = 3
 PURGE_EVERY_S = 60.0
+# Expired headlines stay a day (the "earlier" list); the moderation log a week.
+HEADLINE_KEEP = timedelta(days=1)
+MODLOG_KEEP = timedelta(days=7)
 
 
 class ChainNotFound(LookupError):
@@ -39,6 +43,16 @@ class Repo(Protocol):
     async def incr_gemini_calls(self, day: str) -> int: ...
     async def get_gemini_calls(self, day: str) -> int: ...
     async def purge_expired(self, now: datetime) -> int: ...
+
+    async def put_headline(self, headline: Headline) -> None: ...
+    async def get_headline(self, headline_id: str) -> Headline | None: ...
+    async def list_headlines(self) -> list[Headline]: ...
+    async def add_headline_for_card(self, headline: Headline) -> bool:
+        """Insert unless a headline already exists for the same card hash. False if it does."""
+        ...
+
+    async def append_moderation(self, entry: ModerationEntry) -> None: ...
+    async def list_moderation(self) -> list[ModerationEntry]: ...
 
 
 def now_utc() -> datetime:

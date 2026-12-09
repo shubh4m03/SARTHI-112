@@ -350,6 +350,7 @@ class StoredCard(BaseModel):
     expire_at: datetime
     check: CheckSnapshot | None = None
     witness: IncidentCard | None = None
+    closed_at: datetime | None = None  # set when the reporter closes the card
 
 
 class HistoryEntry(BaseModel):
