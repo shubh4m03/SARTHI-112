@@ -124,7 +124,7 @@ describe('Home', () => {
     expect(screen.queryByText(/Download Android app/)).toBeNull()
   })
 
-  it('shows mesh mode between the actions and the example card when an APK is configured', async () => {
+  it('shows mesh mode after the actions in the sidebar when an APK is configured', async () => {
     stubConfig({ android_apk: APK })
     renderPage(<Home />)
     const block = await screen.findByTestId('mesh-block')
@@ -132,10 +132,47 @@ describe('Home', () => {
     expect(within(block).getByTestId('mesh-download')).toHaveAttribute('href', APK.url)
     expect(within(block).getByTestId('mesh-sha')).toHaveTextContent(`SHA-256: ${SHA}`)
     expect(block).toHaveTextContent(ATTRIBUTION)
-    const ticket = screen.getByTestId('ticket')
     const actNow = screen.getByTestId('act-now')
+    const numbers = screen.getByTestId('numbers-table')
+    expect(screen.getByTestId('home-sidebar')).toContainElement(block)
     expect(actNow.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(block.compareDocumentPosition(ticket) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(block.compareDocumentPosition(numbers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('explains how a living card works in three ruled steps, beside the example card in the main column', () => {
+    renderPage(<Home />)
+    const how = screen.getByTestId('how-it-works')
+    expect(screen.getByRole('region', { name: /How a living card works/ })).toBe(how)
+    expect(how).toHaveTextContent('04How a living card works')
+    const steps = within(within(how).getByTestId('how-steps')).getAllByRole('listitem')
+    expect(steps).toHaveLength(3)
+    expect(steps[0]).toHaveTextContent(/Gemini reads the voice note, photo or forward/)
+    expect(steps[1]).toHaveTextContent(/Gemini never decides/)
+    expect(steps[2]).toHaveTextContent(/re-checks on every open/)
+    for (const step of steps) expect(step).toHaveClass('border-t', 'border-rule')
+    expect(screen.getByTestId('home-main')).toContainElement(how)
+    expect(how).toContainElement(screen.getByTestId('ticket'))
+  })
+
+  it('keeps the sidebar sticky from 1024px and orders the single column for mobile', () => {
+    renderPage(<Home />)
+    expect(screen.getByTestId('home-sidebar')).toHaveClass(
+      'min-[1024px]:sticky',
+      'min-[1024px]:top-4',
+      'min-[1024px]:max-h-[calc(100vh-32px)]',
+      'min-[1024px]:overflow-auto',
+      'min-[1024px]:self-start',
+    )
+    const order = (el: HTMLElement) => Number([...el.classList].find((c) => /^order-\d$/.test(c))?.slice(6))
+    const blocks = [
+      screen.getByTestId('bulletin').parentElement!,
+      screen.getByTestId('act-now'),
+      screen.getByTestId('how-it-works'),
+      screen.getByTestId('numbers-table').parentElement!,
+    ]
+    const orders = blocks.map(order)
+    expect(orders).toEqual([...orders].sort((a, b) => a - b))
+    expect(orders.every(Number.isFinite)).toBe(true)
   })
 
   it('has no axe violations, with seed headlines, mesh mode, or an empty feed', async () => {

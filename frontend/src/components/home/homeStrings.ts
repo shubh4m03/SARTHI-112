@@ -15,6 +15,11 @@ const en = {
   demo: 'Watch an instruction get revoked',
   demoNote: 'A live demo of an action that updates itself.',
   exampleCard: 'Example action card (simulated)',
+  how: 'How a living card works',
+  how1: 'Gemini reads the voice note, photo or forward and extracts claims.',
+  how2: 'Rules check the claims against the official alert chain. Gemini never decides.',
+  how3: 'The card re-checks on every open, so it updates, expires or is revoked even after sharing.',
+  earlier: 'Earlier today',
 }
 
 type Key = keyof typeof en
@@ -35,6 +40,11 @@ const hi: Record<Key, string> = {
   demo: 'देखें, निर्देश कैसे रद्द होता है',
   demoNote: 'खुद अपडेट होने वाली कार्रवाई का लाइव डेमो।',
   exampleCard: 'उदाहरण कार्रवाई कार्ड (सिम्युलेटेड)',
+  how: 'जीवित कार्ड कैसे काम करता है',
+  how1: 'Gemini वॉइस नोट, फ़ोटो या फ़ॉरवर्ड पढ़कर दावे निकालता है।',
+  how2: 'नियम इन दावों को आधिकारिक अलर्ट शृंखला से मिलाते हैं। फ़ैसला Gemini कभी नहीं करता।',
+  how3: 'कार्ड हर बार खोलने पर फिर जाँचा जाता है, इसलिए साझा होने के बाद भी वह अपडेट, समाप्त या रद्द होता है।',
+  earlier: 'आज पहले',
 }
 
 const pa: Record<Key, string> = {
@@ -53,6 +63,11 @@ const pa: Record<Key, string> = {
   demo: 'ਵੇਖੋ, ਹਦਾਇਤ ਕਿਵੇਂ ਰੱਦ ਹੁੰਦੀ ਹੈ',
   demoNote: 'ਆਪ ਅੱਪਡੇਟ ਹੋਣ ਵਾਲੀ ਕਾਰਵਾਈ ਦਾ ਲਾਈਵ ਡੈਮੋ।',
   exampleCard: 'ਉਦਾਹਰਨ ਕਾਰਵਾਈ ਕਾਰਡ (ਸਿਮੂਲੇਟਡ)',
+  how: 'ਜਿਉਂਦਾ ਕਾਰਡ ਕਿਵੇਂ ਕੰਮ ਕਰਦਾ ਹੈ',
+  how1: 'Gemini ਵੌਇਸ ਨੋਟ, ਫ਼ੋਟੋ ਜਾਂ ਫ਼ਾਰਵਰਡ ਪੜ੍ਹ ਕੇ ਦਾਅਵੇ ਕੱਢਦਾ ਹੈ।',
+  how2: 'ਨਿਯਮ ਦਾਅਵਿਆਂ ਨੂੰ ਅਧਿਕਾਰਤ ਅਲਰਟ ਲੜੀ ਨਾਲ ਮਿਲਾਉਂਦੇ ਹਨ। ਫ਼ੈਸਲਾ Gemini ਕਦੇ ਨਹੀਂ ਕਰਦਾ।',
+  how3: 'ਕਾਰਡ ਹਰ ਵਾਰ ਖੋਲ੍ਹਣ ਤੇ ਮੁੜ ਜਾਂਚਿਆ ਜਾਂਦਾ ਹੈ, ਇਸ ਲਈ ਸਾਂਝਾ ਹੋਣ ਤੋਂ ਬਾਅਦ ਵੀ ਇਹ ਅੱਪਡੇਟ, ਖ਼ਤਮ ਜਾਂ ਰੱਦ ਹੁੰਦਾ ਹੈ।',
+  earlier: 'ਅੱਜ ਪਹਿਲਾਂ',
 }
 
 export const HOME_STRINGS: Record<Lang, Record<Key, string>> = { en, hi, pa }
