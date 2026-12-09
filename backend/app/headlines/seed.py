@@ -4,6 +4,7 @@ community headline. Idempotent: a seed row is rewritten only when missing or exp
 from datetime import datetime, timedelta
 
 from app.domain.registry import derive_status
+from app.domain.simulated import simulated
 from app.headlines.models import (
     DEMO_AUTHORITY,
     Headline,
@@ -52,7 +53,7 @@ def seed_rows(now: datetime) -> list[Headline]:
         Headline(
             id=hid,
             kind=HeadlineKind.OFFICIAL,
-            title=title,
+            title=simulated(title),
             summary=summary,
             locality_text=place,
             priority=prio,
@@ -72,7 +73,7 @@ def seed_rows(now: datetime) -> list[Headline]:
         Headline(
             id="seed-community-example",
             kind=HeadlineKind.COMMUNITY,
-            title="Road crash reported near LPU main gate",
+            title=simulated("Road crash reported near LPU main gate"),
             summary="Example · simulated. 2 people involved (reported) · moving traffic",
             locality_text="LPU main gate",
             incident_type="ROAD_CRASH",

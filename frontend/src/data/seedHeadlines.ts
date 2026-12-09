@@ -34,7 +34,7 @@ export const SIMULATED_MARKER = /simulated/i
 export const SEED_LEAD: BulletinHeadline = {
   id: 'seed-lead',
   status: 'VERIFIED',
-  headline: 'Zone A residents: move to Relief Centre B before 18:00',
+  headline: 'SIMULATED: Zone A residents: move to Relief Centre B before 18:00',
   body:
     'Relief Centre A is flooded. The authority updated its order at 23:52; earlier forwards naming Centre A are now superseded. This card re-checks itself every time it is opened.',
   meta: ['Demo DDMA · Simulated authority', 'Valid until 18:00', 'Applies: Zone A'],
@@ -45,7 +45,7 @@ export const SEED_STORIES: readonly BulletinHeadline[] = [
   {
     id: 'seed-unconfirmed',
     status: 'UNCONFIRMED',
-    headline: '"All clear, return home" forward is circulating',
+    headline: 'SIMULATED: "All clear, return home" forward is circulating',
     body: 'No official source matches. It relaxes a safety order, so it gets the strongest warning. Do not forward.',
     source: 'Checked 01:18 · Unknown authority · Example, simulated',
     simulated: true,
@@ -53,7 +53,7 @@ export const SEED_STORIES: readonly BulletinHeadline[] = [
   {
     id: 'seed-superseded',
     status: 'SUPERSEDED',
-    headline: 'Move to Relief Centre A',
+    headline: 'SIMULATED: Move to Relief Centre A',
     superseded: { by: 'Relief Centre B', at: '23:52' },
     source: 'Demo DDMA bulletin #3 → #4 · Simulated authority',
     simulated: true,
@@ -62,7 +62,7 @@ export const SEED_STORIES: readonly BulletinHeadline[] = [
     id: 'seed-community',
     status: 'VERIFIED',
     stampLabel: 'Verified · Community',
-    headline: 'Road crash near LPU main gate',
+    headline: 'SIMULATED: Road crash near LPU main gate',
     body: '2 injured reported, 1 confirmed by photo. Moving traffic.',
     source: 'Approved by authority 00:41 · Near LPU · Example, simulated',
     simulated: true,
@@ -70,7 +70,7 @@ export const SEED_STORIES: readonly BulletinHeadline[] = [
   {
     id: 'seed-corroborated',
     status: 'CORROBORATED',
-    headline: 'Waterlogging on Phagwara–Jalandhar road',
+    headline: 'SIMULATED: Waterlogging on Phagwara–Jalandhar road',
     body: 'Three independent reports, consistent location. Avoid the underpass.',
     source: '3 reports · last 00:58 · Example, simulated',
     simulated: true,
@@ -78,17 +78,17 @@ export const SEED_STORIES: readonly BulletinHeadline[] = [
 ]
 
 export const SEED_TICKER: readonly TickerItem[] = [
-  { id: 'seed-t1', status: 'VERIFIED', text: 'Zone A: move to Relief Centre B · Demo DDMA (simulated)' },
-  { id: 'seed-t2', status: 'SUPERSEDED', text: 'Relief Centre A no longer in use · Demo DDMA (simulated)' },
-  { id: 'seed-t3', status: 'UNCONFIRMED', text: '"All clear, return home" forward: do not act on it · Example (simulated)' },
-  { id: 'seed-t4', status: 'VERIFIED', text: 'Road crash near LPU main gate · 2 injured (1 confirmed) · Example (simulated)' },
+  { id: 'seed-t1', status: 'VERIFIED', text: 'SIMULATED: Zone A: move to Relief Centre B · Demo DDMA (simulated)' },
+  { id: 'seed-t2', status: 'SUPERSEDED', text: 'SIMULATED: Relief Centre A no longer in use · Demo DDMA (simulated)' },
+  { id: 'seed-t3', status: 'UNCONFIRMED', text: 'SIMULATED: "All clear, return home" forward: do not act on it · Example (simulated)' },
+  { id: 'seed-t4', status: 'VERIFIED', text: 'SIMULATED: Road crash near LPU main gate · 2 injured (1 confirmed) · Example (simulated)' },
 ]
 
 /** The reference's example action card (Home, Act-now column). */
 export const SEED_TICKET = {
   id: 'SK-7Q2M-K9TD',
   status: 'VERIFIED' as StampStatus,
-  title: 'Move to Relief Centre B',
+  title: 'SIMULATED: Move to Relief Centre B',
   kicker: 'ACTION CARD · EXAMPLE, SIMULATED',
   checks: [
     { key: 'AUTHORITY', text: 'Matches Demo DDMA bulletin #4 (simulated)' },

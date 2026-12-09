@@ -25,6 +25,7 @@ from pydantic import BaseModel
 from app.config import get_settings
 from app.domain.cards import hash_card_id
 from app.domain.matching import match_chain
+from app.domain.simulated import simulated
 from app.repo import Repo
 from app.repo.base import DEMO_CHAIN_PREFIX, is_demo_chain
 from app.schemas import (
@@ -96,9 +97,9 @@ def _message(
         hazard=Hazard.FLOOD,
         event="Flood (simulated)",
         severity=Severity.SEVERE,
-        headline=headline,
+        headline=simulated(headline),
         description="SIMULATED demo message. Not a real alert.",
-        instruction=instruction,
+        instruction=simulated(instruction),
         area_desc="Zone A (simulated)",
         area_keywords=["Zone A"],
         lat=28.6139,

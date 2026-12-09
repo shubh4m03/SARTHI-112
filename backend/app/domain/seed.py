@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from app.domain.registry import derive_status
+from app.domain.simulated import simulated
 from app.repo import Repo
 from app.schemas import AlertChain, CapMessage, ChainState
 
@@ -16,6 +17,9 @@ def _message(raw: dict[str, Any], now: datetime) -> CapMessage:
     data = dict(raw)
     for key in ("sent", "effective", "expires"):
         data[key] = now + timedelta(hours=float(data.pop(f"{key}_h")))
+    for key in ("headline", "instruction"):
+        if data.get(key):
+            data[key] = simulated(data[key])
     return CapMessage.model_validate(data)
 
 
