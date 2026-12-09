@@ -6,7 +6,15 @@ from datetime import datetime
 
 from app.domain.registry import derive_status, history
 from app.domain.risk_policy import VERDICT_FOR_STATE, risk_policy
-from app.schemas import AlertChain, CardView, ChainStatus, OfficialView, StoredCard, Verdict
+from app.schemas import (
+    AlertChain,
+    CardView,
+    ChainState,
+    ChainStatus,
+    OfficialView,
+    StoredCard,
+    Verdict,
+)
 
 
 def new_card_id() -> tuple[str, str]:
@@ -57,6 +65,14 @@ def build_view(
     if snap is None:
         return view
     status = derive_status(chain, now) if chain is not None else None
+    if (
+        status is not None
+        and status.state in (ChainState.CANCELLED, ChainState.EXPIRED)
+        and "hazard_match" not in snap.match_reasons
+    ):
+        # Safety: a cancelled/expired alert about a *related* hazard (dam release vs rain)
+        # must never tell someone to stand down. Only an exact hazard match can.
+        status, chain = None, None
     if snap.fail_closed:
         verdict = Verdict.CANNOT_CHECK
     elif status is None:

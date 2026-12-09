@@ -9,7 +9,14 @@ from app.schemas import CheckSnapshot, StoredCard
 from tests.conftest import CONSOLE
 
 
-def _store_check_card(repo, chain_id="pb-flood-ludhiana", *, expired=False, fail_closed=False):
+def _store_check_card(
+    repo,
+    chain_id="pb-flood-ludhiana",
+    *,
+    expired=False,
+    fail_closed=False,
+    reasons=("hazard_match",),
+):
     card_id, id_hash = new_card_id()
     now = now_utc()
     card = StoredCard(
@@ -17,7 +24,9 @@ def _store_check_card(repo, chain_id="pb-flood-ludhiana", *, expired=False, fail
         kind="check",
         created_at=now,
         expire_at=now + timedelta(hours=-1 if expired else 24),
-        check=CheckSnapshot(claim_fields=[], chain_id=chain_id, fail_closed=fail_closed),
+        check=CheckSnapshot(
+            claim_fields=[], chain_id=chain_id, fail_closed=fail_closed, match_reasons=list(reasons)
+        ),
     )
     asyncio.run(repo.put_card(card))
     return card_id
@@ -138,3 +147,13 @@ def test_card_lookup_uses_hash_only(repo):
     card_id, id_hash = new_card_id()
     assert card_id not in id_hash
     assert len(id_hash) == 64
+
+
+def test_related_hazard_never_stands_down(client, repo):
+    """Rain near Nangal must not be told 'stand down' because a dam alert was cancelled."""
+    related = _store_check_card(repo, "pb-bhakra-release", reasons=("hazard_related",))
+    body = client.get(f"/api/cards/{related}").json()
+    assert body["verdict"] == "NO_OFFICIAL_MATCH"
+    assert body["risk"]["action"] == "DO_NOT_FORWARD"
+    exact = _store_check_card(repo, "pb-bhakra-release", reasons=("hazard_match",))
+    assert client.get(f"/api/cards/{exact}").json()["verdict"] == "OFFICIAL_CANCELLED"
