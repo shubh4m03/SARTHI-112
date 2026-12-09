@@ -9,6 +9,17 @@ from app.repo import Repo, get_repo, now_utc
 router = APIRouter()
 
 
+def etag_matches(if_none_match: str | None, etag: str) -> bool:
+    """Weak comparison per RFC 9110: proxies (e.g. Render's Cloudflare) may turn the ETag into
+    W/"...", and clients may send a comma-separated list or "*"."""
+    if not if_none_match:
+        return False
+    if if_none_match.strip() == "*":
+        return True
+    bare = etag.removeprefix("W/")
+    return any(tag.strip().removeprefix("W/") == bare for tag in if_none_match.split(","))
+
+
 @router.get("/cards/{card_id}", response_model=None)
 async def get_card(card_id: str, request: Request, repo: Repo = Depends(get_repo)) -> Response:
     if not 10 <= len(card_id) <= 64:
@@ -23,6 +34,6 @@ async def get_card(card_id: str, request: Request, repo: Repo = Depends(get_repo
     view = build_view(card_id, stored, chain, now)
     etag = etag_for(view)
     headers = {"ETag": etag, "Cache-Control": "no-cache"}
-    if request.headers.get("if-none-match") == etag:
+    if etag_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers=headers)
     return JSONResponse(view.model_dump(mode="json"), headers=headers)

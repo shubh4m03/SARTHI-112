@@ -157,3 +157,21 @@ def test_related_hazard_never_stands_down(client, repo):
     assert body["risk"]["action"] == "DO_NOT_FORWARD"
     exact = _store_check_card(repo, "pb-bhakra-release", reasons=("hazard_match",))
     assert client.get(f"/api/cards/{exact}").json()["verdict"] == "OFFICIAL_CANCELLED"
+
+
+def test_if_none_match_uses_weak_comparison(client, repo):
+    """Behind Render's Cloudflare the ETag arrives as W/"...": it must still give 304."""
+    from app.routers.cards import etag_matches
+
+    assert etag_matches('W/"abc"', '"abc"')
+    assert etag_matches('"x", W/"abc"', '"abc"')
+    assert etag_matches("*", '"abc"')
+    assert not etag_matches('"abd"', '"abc"')
+    assert not etag_matches(None, '"abc"')
+    assert not etag_matches("", '"abc"')
+
+    card_id = client.post("/api/check", json={"sample_id": "check-flood"}).json()["card"]["id"]
+    etag = client.get(f"/api/cards/{card_id}").headers["etag"]
+    r = client.get(f"/api/cards/{card_id}", headers={"If-None-Match": f"W/{etag}"})
+    assert r.status_code == 304
+    assert r.content == b""
