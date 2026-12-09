@@ -17,3 +17,5 @@ Start time: **Wed Dec 9 21:39:57 IST 2026**. Hard budget 6 h, ending 03:39:57 IS
 | 11 | 21:40 | Fonts self-hosted via @fontsource (Inter, Fraunces for certificate headings, Noto Sans Devanagari/Gurmukhi). | CSP `font-src 'self'`; no third-party requests. |
 | 12 | 21:49 | Local vitest runs from the uppercase C: path on Windows; a lowercase c: path loads vitest twice. CI on Linux is unaffected. | Tooling quirk. |
 | 13 | 21:49 | shadcn primitives hand-written in `src/components/ui` (same API and style) instead of `npx shadcn init`. | Interactive CLI; saves time. |
+| 14 | 22:12 | Gemini model stays `gemini-2.5-flash` (stable GA, available on the global endpoint). `gemini-3-flash-preview` works by setting `GEMINI_MODEL`; the client switches thinking config by model family. Startup checks the model in the background and logs `gemini_model_unavailable` if it is missing. | Preview models can change; GA is safer for a judged demo. |
+| 15 | 22:12 | Docker daemon is not running locally, so the image is built only by Cloud Build at deploy time. A local uvicorn smoke test serving the built SPA passed: health, console, fail-closed check, CSP, gzip. | Environment. |

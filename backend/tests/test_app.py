@@ -35,3 +35,8 @@ def test_unknown_api_returns_json_404(client):
     r = client.get("/api/nope")
     assert r.status_code == 404
     assert r.json() == {"detail": "Not found."}
+
+
+def test_head_on_spa_and_assets(client):
+    assert client.head("/c/abc").status_code == 200
+    assert client.head("/assets/app-abc123.js").status_code == 200

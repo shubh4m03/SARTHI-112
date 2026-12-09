@@ -1,5 +1,6 @@
 """App factory: middleware, API routers, static files with SPA fallback."""
 
+import asyncio
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -15,6 +16,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
 from app.domain.seed import seed_registry
+from app.gemini.client import GeminiClient
 from app.logs import configure_logging
 from app.repo import get_repo, now_utc
 from app.routers import cards, check, console, health, witness
@@ -31,7 +33,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             log.info("registry_seeded", chains=seeded)
         except Exception as exc:  # never block startup on the demo seed
             log.error("registry_seed_failed", error_type=type(exc).__name__)
+    check = None
+    if get_settings().google_cloud_project:
+        # Verify the configured Gemini model exists, without delaying startup or health checks.
+        check = asyncio.create_task(GeminiClient().check_model())
     yield
+    if check is not None and not check.done():
+        check.cancel()
 
 
 def create_app() -> FastAPI:
@@ -95,7 +103,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
     """Serve the built React app. Hashed assets cache forever; index.html never caches."""
     root = static_dir.resolve()
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def spa(path: str) -> Response:
         index = root / "index.html"
         candidate = (root / path).resolve()
