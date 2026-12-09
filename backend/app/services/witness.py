@@ -110,15 +110,19 @@ def apply_answer(checks: list[VerificationCheck], question_id: str, answer: str)
         c.sources = ["gps"] if gps else []
         c.reason = "Using your phone's GPS instead." if gps else "Place not confirmed."
     elif field == "incident_type" and c.evidence.get("image_value"):
+        # The user denied their own words. The photo's reading is kept as a hint only:
+        # one source, not grounded, so it stays out of the script and priority.
         c.evidence["value"] = c.evidence["image_value"]
+        c.evidence["grounded"] = False
         c.claim = str(c.evidence["image_value"])
-        c.status, c.sources = Status.USER_CONFIRMED, ["image", "user"]
-        c.reason = "You corrected this; the photo agrees."
+        c.status, c.sources = Status.UNCONFIRMED, ["image"]
+        c.reason = "You said this was not right. The photo suggests this instead."
     elif field == "people_involved" and c.evidence.get("image_min") is not None:
         c.evidence["value"] = c.evidence["image_min"]
+        c.evidence["grounded"] = False
         c.claim = str(c.evidence["image_min"])
-        c.status, c.sources = Status.USER_CONFIRMED, ["image", "user"]
-        c.reason = "You corrected this; the photo agrees."
+        c.status, c.sources = Status.UNCONFIRMED, ["image"]
+        c.reason = "You said this was not right. The photo shows at least this many."
     else:
         if not str(field).startswith("condition:"):
             c.evidence["value"] = None

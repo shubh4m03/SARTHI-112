@@ -73,26 +73,75 @@ CHAINS = load_seed(NOW)
 
 
 def test_match_by_place():
-    m = match_chain(CHAINS, Hazard.FLOOD, "Ludhiana", None)
+    m = match_chain(CHAINS, Hazard.FLOOD, "Ludhiana", None, NOW)
     assert m and m.chain.chain_id == "pb-flood-ludhiana"
     assert "hazard_match" in m.reasons
 
 
 def test_dam_rumour_matches_cancelled_chain():
-    m = match_chain(CHAINS, Hazard.DAM_RELEASE, "Bhakra dam", None)
+    m = match_chain(CHAINS, Hazard.DAM_RELEASE, "Bhakra dam", None, NOW)
     assert m and m.chain.chain_id == "pb-bhakra-release"
 
 
 def test_match_by_gps_only():
-    m = match_chain(CHAINS, Hazard.HEAVY_RAIN, None, GeoPoint(lat=31.2536, lng=75.7037))
+    m = match_chain(CHAINS, Hazard.HEAVY_RAIN, None, GeoPoint(lat=31.2536, lng=75.7037), NOW)
     assert m and m.chain.chain_id == "pb-rain-jalandhar"
     assert any(r.startswith("gps_inside") for r in m.reasons)
 
 
 def test_wrong_hazard_no_match():
-    assert match_chain(CHAINS, Hazard.EARTHQUAKE, "Ludhiana", None) is None
+    assert match_chain(CHAINS, Hazard.EARTHQUAKE, "Ludhiana", None, NOW) is None
 
 
 def test_no_place_no_match():
-    assert match_chain(CHAINS, Hazard.FLOOD, None, None) is None
-    assert match_chain(CHAINS, Hazard.FLOOD, "Chennai", GeoPoint(lat=13.08, lng=80.27)) is None
+    assert match_chain(CHAINS, Hazard.FLOOD, None, None, NOW) is None
+    assert match_chain(CHAINS, Hazard.FLOOD, "Chennai", GeoPoint(lat=13.08, lng=80.27), NOW) is None
+
+
+# ---------------------------------------------------------------- review regressions
+
+
+@pytest.mark.parametrize(
+    ("place", "kw"),
+    [
+        ("Anand", ["Anandpur"]),
+        ("Malpura", ["LPU"]),
+        ("Bilpur", ["LPU"]),
+        ("NH-44 near Nagpur", ["NH 4"]),
+    ],
+)
+def test_no_partial_word_matches(place, kw):
+    assert place_matches(place, kw) is None
+
+
+def test_multiword_keyword_and_whole_word():
+    assert place_matches("Anandpur Sahib ke paas", ["Anandpur"]) == "Anandpur"
+    assert place_matches("near LPU main gate", ["LPU"]) == "LPU"
+    assert place_matches("New Delhi station", ["New Delhi"]) == "New Delhi"
+
+
+def test_named_other_place_beats_gps_inside():
+    """GPS inside the cancelled Bhakra circle must not attach a forward about Mukerian."""
+    nangal = GeoPoint(lat=31.39, lng=76.37)
+    assert match_chain(CHAINS, Hazard.DAM_RELEASE, "Mukerian", nangal, NOW) is None
+
+
+def test_live_chain_beats_cancelled_one():
+    from datetime import timedelta
+
+    from app.schemas import AlertChain, MsgType
+
+    dam = next(c for c in CHAINS if c.chain_id == "pb-bhakra-release")
+    first = dam.messages[0].model_copy(
+        update={
+            "identifier": "NEW-1",
+            "sent": NOW - timedelta(hours=2),
+            "expires": NOW + timedelta(hours=5),
+        }
+    )
+    active = AlertChain(chain_id="new-dam", messages=[first])
+    assert first.msg_type is MsgType.ALERT
+    m = match_chain(
+        [dam, active], Hazard.DAM_RELEASE, "Nangal", GeoPoint(lat=31.25, lng=76.45), NOW
+    )
+    assert m and m.chain.chain_id == "new-dam" and m.live

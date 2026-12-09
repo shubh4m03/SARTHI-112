@@ -1,6 +1,7 @@
 """App factory: middleware, API routers, static files with SPA fallback."""
 
 import asyncio
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -23,6 +24,7 @@ from app.routers import cards, check, console, health, witness
 from app.security import SecurityHeadersMiddleware, limiter
 
 log = structlog.get_logger()
+REQUEST_ID = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 
 @asynccontextmanager
@@ -57,7 +59,8 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def access_log(request: Request, call_next):  # type: ignore[no-untyped-def]
         # Logs route, status and latency only. Never bodies, text, coordinates or images.
-        rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
+        supplied = request.headers.get("x-request-id", "")
+        rid = supplied if REQUEST_ID.fullmatch(supplied) else uuid.uuid4().hex[:16]
         start = time.perf_counter()
         response: Response = await call_next(request)
         response.headers["X-Request-ID"] = rid

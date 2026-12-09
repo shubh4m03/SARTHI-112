@@ -9,6 +9,7 @@ import secrets
 import time
 from typing import Any
 
+import structlog
 from fastapi import Header, HTTPException, Request
 from PIL import Image, UnidentifiedImageError
 from slowapi import Limiter
@@ -18,10 +19,14 @@ from starlette.responses import JSONResponse, Response
 
 from app.config import get_settings
 
+log = structlog.get_logger()
+
 MAX_TEXT_CHARS = 2000
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_AUDIO_BYTES = 3 * 1024 * 1024
 ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
+MAX_IMAGE_PIXELS = 25_000_000  # ~25 MP; the app sends <= 1600 px images anyway
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 
 CSP = (
     "default-src 'self'; img-src 'self' blob: data:; connect-src 'self'; "
@@ -50,18 +55,32 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         length = request.headers.get("content-length")
         if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
             response: Response = JSONResponse({"detail": "Request too large."}, status_code=413)
+        elif length is None and request.method in ("POST", "PUT", "PATCH"):
+            # Chunked bodies would bypass the size cap: require Content-Length.
+            response = JSONResponse({"detail": "Length required."}, status_code=411)
         else:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception as exc:  # keep security headers on 500s too
+                log.error("unhandled_error", error_type=type(exc).__name__)
+                response = JSONResponse(
+                    {"detail": "Something went wrong. Call 112 directly."}, status_code=500
+                )
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response
 
 
 def client_ip(request: Request) -> str:
-    """First hop of X-Forwarded-For (set by the Cloud Run front end), else the peer."""
+    """The client address as seen by Google's front end.
+
+    Cloud Run APPENDS the connecting address to X-Forwarded-For, so the last entry is the one
+    a client cannot forge; earlier entries are whatever the client sent.
+    """
     forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    hops = [h.strip() for h in forwarded.split(",") if h.strip()]
+    if hops:
+        return hops[-1]
     return request.client.host if request.client else "unknown"
 
 
@@ -84,6 +103,8 @@ def sanitize_image(data: bytes) -> bytes:
     try:
         with Image.open(io.BytesIO(data)) as probe:
             fmt = probe.format
+            if probe.width * probe.height > MAX_IMAGE_PIXELS:  # decompression bomb guard
+                raise HTTPException(status_code=413, detail="Image is too large.")
             probe.verify()
         if fmt not in ALLOWED_IMAGE_FORMATS:
             raise HTTPException(status_code=415, detail="Unsupported image type.")
@@ -95,6 +116,8 @@ def sanitize_image(data: bytes) -> bytes:
             return out.getvalue()
     except HTTPException:
         raise
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(status_code=413, detail="Image is too large.") from exc
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
         raise HTTPException(status_code=415, detail="Unsupported image type.") from exc
 

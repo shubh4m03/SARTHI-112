@@ -83,10 +83,13 @@ def apply_match(
         return
     official = match.chain.messages[0]
     registry: list[Source] = ["text", "registry"]
-    if any(r.startswith("hazard_") for r in match.reasons) and g.hazard:
+    if "hazard_match" in match.reasons and g.hazard:
         checks["hazard"].status = Status.VERIFIED
         checks["hazard"].sources = registry
         checks["hazard"].reason = f"Matches the official alert: {official.event}."
+    elif "hazard_related" in match.reasons and g.hazard:
+        # Related, not the same hazard: never shown as verified.
+        checks["hazard"].reason = f"Related to an official alert about: {official.event}."
     place_kw = next(
         (r.split(":", 1)[1] for r in match.reasons if r.startswith("place_match:")), None
     )
@@ -134,13 +137,14 @@ async def run_check(
     if ex.suspicious_instructions_detected or looks_injected(text):
         warnings.append("suspicious_text_ignored")
 
+    now = now_utc()
     match = None
     if not fail_closed:
-        match = match_chain(await repo.list_chains(), grounded.hazard, grounded.place, gps)
+        chains = await repo.list_chains()
+        match = match_chain(chains, grounded.hazard, grounded.place, gps, now)
     apply_match(checks, grounded, match, gps)
 
     card_id, id_hash = new_card_id()
-    now = now_utc()
     stored = StoredCard(
         id_hash=id_hash,
         kind="check",

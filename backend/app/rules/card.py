@@ -115,13 +115,15 @@ def operator_script(checks: list[VerificationCheck], location: GeoPoint | None) 
                 label = CONDITION[str(c.evidence["value"])][lang]
                 label = label[0].upper() + label[1:] if lang == "en" else label
                 parts.append(_sentence("condition", lang, c.status not in PLAIN, c=label))
-        hazards = [
-            CONDITION[str(c.evidence["value"])][lang]
-            for c in conditions(checks, "hazard:")
-            if scriptable(c)
-        ]
-        if hazards:
-            parts.append(_sentence("danger", lang, False, h=", ".join(hazards)))
+        hazards = [c for c in conditions(checks, "hazard:") if scriptable(c)]
+        for single in (False, True):  # plain facts first, then "Caller reports"
+            group = [
+                CONDITION[str(c.evidence["value"])][lang]
+                for c in hazards
+                if (c.status not in PLAIN) is single
+            ]
+            if group:
+                parts.append(_sentence("danger", lang, single, h=", ".join(group)))
         if location is not None:
             parts.append(
                 SCRIPT["gps"][lang].format(lat=f"{location.lat:.4f}", lng=f"{location.lng:.4f}")

@@ -351,8 +351,11 @@ def test_clarify_yes_no_not_sure(client, llm):
     token, card = _walk(client, body, ["yes", "no"])
     f = fields(card)
     assert f["location"]["status"] == "USER_CONFIRMED"
-    assert f["people_involved"]["status"] == "USER_CONFIRMED"
+    # "No" to "can you see 2?" keeps the photo's count as a hint only, never a confirmed fact.
+    assert f["people_involved"]["status"] == "UNCONFIRMED"
+    assert f["people_involved"]["sources"] == ["image"]
     assert f["people_involved"]["evidence"]["value"] == 1
+    assert "people" not in card["operator_script"]["en"]
     nxt = card["clarifying_question"]
     if nxt:
         token, card = _walk(client, {"analysis_token": token, "card": card}, ["not_sure"])
@@ -461,3 +464,29 @@ def test_token_roundtrip_is_time_bound():
     t = sign_payload({"a": 1}, ttl_s=60)
     assert verify_payload(t) == {"a": 1}
     assert int(time.time()) > 0
+
+
+def test_single_source_hazard_is_caller_reports(client, llm):
+    card = analyze(client, **LPU).json()["card"]  # no photo: hazard is single-source
+    assert "Caller reports: Danger: moving traffic." in card["operator_script"]["en"]
+
+
+def test_naive_and_aware_times_do_not_crash(client, llm):
+    r = analyze(
+        client, image=jpeg(), captured_at="2026-12-09T10:00:00Z", exif_time="2026-12-09T09:55:00"
+    )
+    assert r.status_code == 200
+    assert "photo_recent" in r.json()["card"]["warnings"]
+
+
+def test_type_no_answer_keeps_photo_as_hint(client, llm):
+    llm.scripts["extract_incident"] = [extraction(incident_type=gv("FIRE", "aag lagi hai"))]
+    body = analyze(client, text=SAMPLE + ", aag lagi hai", image=jpeg(), **LPU).json()
+    q = body["card"]["clarifying_question"]
+    r = client.post(
+        "/api/witness/clarify",
+        json={"analysis_token": body["analysis_token"], "question_id": q["id"], "answer": "no"},
+    )
+    t = fields(r.json()["card"])["incident_type"]
+    assert t["status"] == "UNCONFIRMED" and t["sources"] == ["image"]
+    assert r.json()["card"]["operator_script"]["en"].startswith("Emergency: emergency")

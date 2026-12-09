@@ -32,6 +32,12 @@ for role in roles/aiplatform.user roles/datastore.user; do
     --member "serviceAccount:${SA}" --role "${role}" --condition=None --quiet >/dev/null
 done
 
+# `gcloud run deploy --source` builds with the default compute service account.
+PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  --member "serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
+  --role roles/run.builder --condition=None --quiet >/dev/null
+
 # Firestore (Native) + TTL policies so short-lived data deletes itself.
 if ! gcloud firestore databases describe --database="(default)" --project "${PROJECT_ID}" >/dev/null 2>&1; then
   gcloud firestore databases create --location="${REGION}" --type=firestore-native --project "${PROJECT_ID}"

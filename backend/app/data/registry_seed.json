@@ -44,7 +44,7 @@
           "description": "Rain has intensified. Waterlogging reported on the NH-44 underpasses near Phagwara.",
           "instruction": "Avoid NH-44 underpasses. Do not drive through water. Keep children away from drains.",
           "area_desc": "Jalandhar, Kapurthala and Phagwara",
-          "area_keywords": ["Jalandhar", "जालंधर", "ਜਲੰਧਰ", "Phagwara", "फगवाड़ा", "ਫਗਵਾੜਾ", "Kapurthala", "कपूरथला", "ਕਪੂਰਥਲਾ", "LPU", "NH-44"],
+          "area_keywords": ["Jalandhar", "जालंधर", "ਜਲੰਧਰ", "Phagwara", "फगवाड़ा", "ਫਗਵਾੜਾ", "Kapurthala", "कपूरथला", "ਕਪੂਰਥਲਾ", "LPU"],
           "lat": 31.254, "lng": 75.704, "radius_km": 30,
           "effective_h": -1, "expires_h": 12
         }

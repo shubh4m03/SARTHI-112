@@ -1,18 +1,25 @@
 """Registry matching: find the official alert chain a forwarded message is talking about.
 
-Deterministic. A chain matches only when the hazard is compatible AND the place agrees (spoken
-place matches the alert's area keywords, or the user's GPS is inside the alert circle).
+Deterministic. A chain matches only when the hazard is compatible AND the place agrees:
+- if the message names a place, that place must match the alert's area keywords as whole
+  words (a named place that does not match rules the chain out, even if GPS is inside);
+- if the message names no place, the user's GPS must be inside the alert circle.
+Among matches, a live alert (active, updated, upcoming) always beats a cancelled or expired one,
+so an old cancellation can never hide a current warning.
 """
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from rapidfuzz import fuzz
 
 from app.domain.geo import haversine_m
-from app.schemas import AlertChain, GeoPoint, Hazard
+from app.domain.registry import derive_status
+from app.schemas import AlertChain, ChainState, GeoPoint, Hazard
 from app.verify.grounding import normalize
 
-PLACE_THRESHOLD = 85
+FUZZY_TOKEN = 85  # per-word spelling variants: "Ludhiyana" ~ "Ludhiana"
+MIN_FUZZY_LEN = 5
 
 # Hazards that official alerts and rumours use interchangeably.
 FAMILIES: list[set[Hazard]] = [
@@ -20,6 +27,7 @@ FAMILIES: list[set[Hazard]] = [
     {Hazard.FIRE, Hazard.CHEMICAL},
     {Hazard.EARTHQUAKE, Hazard.LANDSLIDE},
 ]
+LIVE = {ChainState.ACTIVE, ChainState.UPDATED, ChainState.UPCOMING}
 
 
 def hazard_score(claimed: Hazard | None, official: Hazard) -> int:
@@ -32,18 +40,26 @@ def hazard_score(claimed: Hazard | None, official: Hazard) -> int:
     return -1
 
 
+def _tokens_match(kw: list[str], window: list[str]) -> bool:
+    for k, w in zip(kw, window, strict=True):
+        if k == w:
+            continue
+        if len(k) < MIN_FUZZY_LEN or len(w) < MIN_FUZZY_LEN or fuzz.ratio(k, w) < FUZZY_TOKEN:
+            return False
+    return True
+
+
 def place_matches(place: str, keywords: list[str]) -> str | None:
-    """Return the keyword that the spoken place matches, if any."""
-    p = normalize(place)
-    if not p:
+    """Return the keyword whose words appear, in order and as whole words, in the place."""
+    words = normalize(place).split()
+    if not words:
         return None
     for kw in keywords:
-        k = normalize(kw)
-        if not k:
+        kw_words = normalize(kw).split()
+        n = len(kw_words)
+        if not n or n > len(words):
             continue
-        if k in p or (len(p) >= 4 and p in k):
-            return kw
-        if len(k) >= 4 and fuzz.partial_ratio(k, p) >= PLACE_THRESHOLD:
+        if any(_tokens_match(kw_words, words[i : i + n]) for i in range(len(words) - n + 1)):
             return kw
     return None
 
@@ -52,6 +68,7 @@ def place_matches(place: str, keywords: list[str]) -> str | None:
 class Match:
     chain: AlertChain
     score: int
+    live: bool
     reasons: list[str] = field(default_factory=list)
 
 
@@ -60,9 +77,14 @@ def match_chain(
     hazard: Hazard | None,
     place: str | None,
     gps: GeoPoint | None,
+    now: datetime,
 ) -> Match | None:
     best: Match | None = None
+    best_key: tuple[bool, int, datetime] | None = None
     for chain in chains:
+        status = derive_status(chain, now)
+        if status is None:
+            continue
         # Match on every place name and hazard the chain has used, so an UPDATE that renames
         # the area still catches forwards of the original message.
         keywords = sorted({kw for m in chain.messages for kw in m.area_keywords})
@@ -74,26 +96,23 @@ def match_chain(
         score = h
         if h > 0:
             reasons.append("hazard_match" if h == 3 else "hazard_related")
-        place_ok = False
         if place:
             kw = place_matches(place, keywords)
-            if kw:
-                place_ok = True
-                score += 3
-                reasons.append(f"place_match:{kw}")
+            if kw is None:
+                continue  # the message names somewhere else
+            score += 3
+            reasons.append(f"place_match:{kw}")
         if gps is not None:
             dist_km = haversine_m(gps.lat, gps.lng, first.lat, first.lng) / 1000
             if dist_km <= first.radius_km:
-                place_ok = True
                 score += 2
                 reasons.append(f"gps_inside:{dist_km:.1f}")
-        if not place_ok:
+            elif not place:
+                continue
+        elif not place:
             continue
-        latest_sent = max(m.sent for m in chain.messages)
-        if (
-            best is None
-            or score > best.score
-            or (score == best.score and latest_sent > max(m.sent for m in best.chain.messages))
-        ):
-            best = Match(chain=chain, score=score, reasons=reasons)
+        live = status.state in LIVE
+        key = (live, score, max(m.sent for m in chain.messages))
+        if best_key is None or key > best_key:
+            best, best_key = Match(chain=chain, score=score, live=live, reasons=reasons), key
     return best

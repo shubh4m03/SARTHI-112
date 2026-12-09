@@ -68,9 +68,15 @@ async def to_flac(audio: bytes) -> bytes | None:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
         )
+    except (FileNotFoundError, OSError):
+        log.warning("ffmpeg_unavailable")
+        return None
+    try:
         out, _ = await asyncio.wait_for(proc.communicate(audio), FFMPEG_TIMEOUT_S)
-    except (FileNotFoundError, TimeoutError, OSError):
-        log.warning("ffmpeg_failed")
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        log.warning("ffmpeg_timeout")
         return None
     return out if proc.returncode == 0 and out else None
 

@@ -6,6 +6,7 @@ set -euo pipefail
 PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
 REGION="${REGION:-asia-south1}"
 GEMINI_MODEL="${GEMINI_MODEL:-gemini-2.5-flash}"
+[[ -n "${PROJECT_ID}" ]] || { echo "Set PROJECT_ID or run: gcloud config set project <id>" >&2; exit 1; }
 
 gcloud run deploy sarthi-112 --source . --region "${REGION}" --project "${PROJECT_ID}" \
   --service-account "sarthi-run@${PROJECT_ID}.iam.gserviceaccount.com" \
@@ -16,4 +17,4 @@ gcloud run deploy sarthi-112 --source . --region "${REGION}" --project "${PROJEC
 
 URL="$(gcloud run services describe sarthi-112 --region "${REGION}" --project "${PROJECT_ID}" --format 'value(status.url)')"
 echo "Service URL: ${URL}"
-curl -fsS "${URL}/api/healthz" && echo
+curl -fsS "${URL}/api/health" && echo

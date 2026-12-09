@@ -1,6 +1,6 @@
 """Runs every Witness-mode check. Deterministic: no LLM calls in this layer."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.domain.matching import match_chain
 from app.domain.registry import derive_status
@@ -32,7 +32,8 @@ def provenance_warnings(
     if img.looks_like_screenshot_or_stock:
         out.append("photo_screenshot_or_stock")
     if exif_time and captured_at:
-        out.append("photo_recent" if abs(captured_at - exif_time) <= RECENT else "photo_may_be_old")
+        exif, cap = (t if t.tzinfo else t.replace(tzinfo=UTC) for t in (exif_time, captured_at))
+        out.append("photo_recent" if abs(cap - exif) <= RECENT else "photo_may_be_old")
     return out
 
 
@@ -48,7 +49,7 @@ def official_alert_check(
     hazard = ALERT_HAZARDS.get(IncidentType(str(value))) if value else None
     if hazard is None or (place is None and gps is None):
         return None
-    match = match_chain(chains, hazard, place, gps)
+    match = match_chain(chains, hazard, place, gps, now)
     status = derive_status(match.chain, now) if match else None
     if not match or status is None or status.state not in (ChainState.ACTIVE, ChainState.UPDATED):
         return None
@@ -101,7 +102,8 @@ async def run_checks(
     haz = condition_checks(
         "hazard:", ex.hazards, [c.value for c in vis.visible_hazards] if vis else [], vis, text
     )
-    place = loc.evidence.get("place")
+    # A place that conflicts with GPS is not evidence of where the user is.
+    place = loc.evidence.get("place") if loc.status is not Status.CONFLICT else None
     alert = official_alert_check(checks, chains, str(place) if place else None, gps, now)
     result = [*checks.values(), *cond, *haz, *([alert] if alert else [])]
     if (
