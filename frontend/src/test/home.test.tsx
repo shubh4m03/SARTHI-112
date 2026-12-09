@@ -86,17 +86,15 @@ describe('Home', () => {
     expect(screen.getAllByTestId('story').map((s) => s.dataset.status)).toEqual(['REVOKED'])
   })
 
-  it('offers the three Act-now links, witness first and inverted', () => {
+  it('offers the Act-now links (demo hidden until /demo exists), witness first and inverted', () => {
     renderPage(<Home />)
     const panel = screen.getByTestId('act-now')
     expect(within(panel).getByRole('heading', { name: /Act now/i })).toBeInTheDocument()
     const links = within(panel).getAllByTestId('act-link')
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/witness', '/check', '/demo'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/witness', '/check'])
     expect(links[0]).toHaveAccessibleName(/I'm witnessing an emergency/)
     expect(links[0]).toHaveClass('bg-ink', 'text-paper', 'act-link')
     expect(links[1]).toHaveAccessibleName(/I received a message/)
-    expect(links[2]).toHaveAccessibleName(/Watch an instruction get revoked/)
-    expect(links[2]).toHaveTextContent('30s')
   })
 
   it('shows the example action card, marked simulated, with checks and a validity clock', () => {

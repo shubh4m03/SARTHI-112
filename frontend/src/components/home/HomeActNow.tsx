@@ -7,6 +7,7 @@ import { Ticket } from '@/components/bulletin/Ticket'
 import { SEED_TICKET, seedTicketWindow } from '@/data/seedHeadlines'
 import type { AndroidApk } from '@/lib/api'
 import { useHomeStrings } from './homeStrings'
+import { FEATURES } from '@/lib/features'
 
 // The seed kicker ("ACTION CARD · EXAMPLE, SIMULATED") wraps next to the ID in a 4-column card;
 // this keeps the reference single line and the visible simulated marker.
@@ -33,7 +34,9 @@ export function HomeActNow({ apk }: HomeActNowProps) {
         </SectionLabel>
         <ActLink to="/witness" primary icon="mic" title={h.witness} description={h.witnessNote} />
         <ActLink to="/check" icon="message" title={h.check} description={h.checkNote} />
-        <ActLink to="/demo" icon="clock" aside="30s" title={h.demo} description={h.demoNote} />
+        {FEATURES.demo && (
+          <ActLink to="/demo" icon="clock" aside="30s" title={h.demo} description={h.demoNote} />
+        )}
       </section>
       <MeshBlock apk={apk} headingLevel={3} />
       <Ticket
