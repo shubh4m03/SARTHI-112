@@ -1,0 +1,16 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.coverage
+.git
+.github
+backend/tests
+frontend/dist
+**/.env
+**/.env.*
+demo
+docs
+*.md
