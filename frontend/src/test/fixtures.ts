@@ -62,6 +62,7 @@ export function makeCard(overrides: Partial<CardView> = {}): CardView {
     match_reasons: ['hazard_match', 'place_match:Ludhiana'],
     warnings: [],
     witness: null,
+    ai: null,
     call_112: 'tel:112',
     ...overrides,
   }

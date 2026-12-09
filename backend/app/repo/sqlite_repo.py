@@ -1,0 +1,212 @@
+"""SQLite storage (stdlib sqlite3) on a single-instance free host.
+
+One connection, guarded by a threading lock; every call runs in a worker thread so the event
+loop never blocks on disk. Rows hold pydantic JSON. Cards are keyed by the SHA-256 of their
+share id, so a database read never reveals a working link. Expired cards are never returned
+and are purged at startup and at most once a minute on writes.
+"""
+
+import asyncio
+import sqlite3
+import tempfile
+import threading
+import time
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+from typing import TypeVar
+
+import structlog
+
+from app.repo.base import PURGE_EVERY_S, ChainNotFound, iso_utc, now_utc, usage_cutoff_day
+from app.schemas import AlertChain, CapMessage, StoredCard
+
+log = structlog.get_logger()
+T = TypeVar("T")
+
+FALLBACK_NAME = "sarthi.db"
+SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS chains (chain_id TEXT PRIMARY KEY, data TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS cards ("
+    "id_hash TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS idx_cards_expires_at ON cards(expires_at)",
+    "CREATE TABLE IF NOT EXISTS gemini_usage (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)",
+)
+PRAGMAS = (
+    "PRAGMA journal_mode=WAL",
+    "PRAGMA synchronous=NORMAL",
+    "PRAGMA foreign_keys=ON",
+    "PRAGMA busy_timeout=5000",
+)
+
+
+def _open(path: Path) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # isolation_level=None: autocommit; transactions are opened explicitly (BEGIN IMMEDIATE).
+    conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+    try:
+        for pragma in PRAGMAS:
+            conn.execute(pragma)
+        for stmt in SCHEMA:
+            conn.execute(stmt)
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
+class SqliteRepo:
+    def __init__(self, path: Path) -> None:
+        try:
+            conn = _open(path)
+            self.path = path
+        except (OSError, sqlite3.OperationalError) as exc:
+            fallback = Path(tempfile.gettempdir()) / FALLBACK_NAME
+            # The configured path is not writable (e.g. no volume mounted). Data then lives
+            # only as long as this container. Logs carry no user data.
+            log.warning("db_path_fallback", error_type=type(exc).__name__)
+            conn = _open(fallback)
+            self.path = fallback
+        self._conn = conn
+        self._lock = threading.Lock()
+        self._last_purge = time.monotonic()
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    async def _run(self, fn: Callable[[sqlite3.Connection], T]) -> T:
+        def locked() -> T:
+            with self._lock:
+                return fn(self._conn)
+
+        return await asyncio.to_thread(locked)
+
+    # ------------------------------------------------------------------ chains
+
+    async def list_chains(self) -> list[AlertChain]:
+        def q(c: sqlite3.Connection) -> list[str]:
+            return [r[0] for r in c.execute("SELECT data FROM chains ORDER BY rowid")]
+
+        return [AlertChain.model_validate_json(d) for d in await self._run(q)]
+
+    async def get_chain(self, chain_id: str) -> AlertChain | None:
+        def q(c: sqlite3.Connection) -> str | None:
+            row = c.execute("SELECT data FROM chains WHERE chain_id = ?", (chain_id,)).fetchone()
+            return None if row is None else str(row[0])
+
+        data = await self._run(q)
+        return None if data is None else AlertChain.model_validate_json(data)
+
+    async def put_chain(self, chain: AlertChain) -> None:
+        data = chain.model_dump_json()
+
+        def q(c: sqlite3.Connection) -> None:
+            # Upsert keeps the rowid, so list order stays insertion order (as in MemoryRepo).
+            c.execute(
+                "INSERT INTO chains (chain_id, data) VALUES (?, ?) "
+                "ON CONFLICT(chain_id) DO UPDATE SET data = excluded.data",
+                (chain.chain_id, data),
+            )
+
+        await self._run(q)
+
+    async def append_message(self, chain_id: str, msg: CapMessage) -> AlertChain:
+        def q(c: sqlite3.Connection) -> AlertChain:
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                row = c.execute(
+                    "SELECT data FROM chains WHERE chain_id = ?", (chain_id,)
+                ).fetchone()
+                if row is None:
+                    raise ChainNotFound(chain_id)
+                chain = AlertChain.model_validate_json(row[0])
+                updated = chain.model_copy(update={"messages": [*chain.messages, msg]})
+                c.execute(
+                    "UPDATE chains SET data = ? WHERE chain_id = ?",
+                    (updated.model_dump_json(), chain_id),
+                )
+            except BaseException:
+                c.execute("ROLLBACK")
+                raise
+            c.execute("COMMIT")
+            return updated
+
+        return await self._run(q)
+
+    # ------------------------------------------------------------------ cards
+
+    async def put_card(self, card: StoredCard) -> None:
+        data = card.model_dump_json()
+        expires = iso_utc(card.expire_at)
+
+        def q(c: sqlite3.Connection) -> None:
+            c.execute(
+                "INSERT INTO cards (id_hash, data, expires_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(id_hash) DO UPDATE SET data = excluded.data, "
+                "expires_at = excluded.expires_at",
+                (card.id_hash, data, expires),
+            )
+
+        await self._run(q)
+        if time.monotonic() - self._last_purge >= PURGE_EVERY_S:
+            await self.purge_expired(now_utc())
+
+    async def get_card(self, id_hash: str) -> StoredCard | None:
+        now = iso_utc(now_utc())
+
+        def q(c: sqlite3.Connection) -> str | None:
+            row = c.execute(
+                "SELECT data FROM cards WHERE id_hash = ? AND expires_at > ?", (id_hash, now)
+            ).fetchone()
+            return None if row is None else str(row[0])
+
+        data = await self._run(q)
+        return None if data is None else StoredCard.model_validate_json(data)
+
+    # ------------------------------------------------------------------ gemini usage
+
+    async def incr_gemini_calls(self, day: str) -> int:
+        def q(c: sqlite3.Connection) -> int:
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                c.execute(
+                    "INSERT INTO gemini_usage (day, calls) VALUES (?, 1) "
+                    "ON CONFLICT(day) DO UPDATE SET calls = calls + 1",
+                    (day,),
+                )
+                row = c.execute("SELECT calls FROM gemini_usage WHERE day = ?", (day,)).fetchone()
+            except BaseException:
+                c.execute("ROLLBACK")
+                raise
+            c.execute("COMMIT")
+            return int(row[0])
+
+        return await self._run(q)
+
+    async def get_gemini_calls(self, day: str) -> int:
+        def q(c: sqlite3.Connection) -> int:
+            row = c.execute("SELECT calls FROM gemini_usage WHERE day = ?", (day,)).fetchone()
+            return 0 if row is None else int(row[0])
+
+        return await self._run(q)
+
+    # ------------------------------------------------------------------ housekeeping
+
+    async def purge_expired(self, now: datetime) -> int:
+        self._last_purge = time.monotonic()
+        moment = iso_utc(now)
+        cutoff = usage_cutoff_day(now)
+
+        def q(c: sqlite3.Connection) -> int:
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                cards = c.execute("DELETE FROM cards WHERE expires_at <= ?", (moment,)).rowcount
+                usage = c.execute("DELETE FROM gemini_usage WHERE day < ?", (cutoff,)).rowcount
+            except BaseException:
+                c.execute("ROLLBACK")
+                raise
+            c.execute("COMMIT")
+            return int(cards) + int(usage)
+
+        return await self._run(q)

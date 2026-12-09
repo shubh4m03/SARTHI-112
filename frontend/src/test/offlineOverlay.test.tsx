@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import type { CardView } from '@/lib/api'
 import { getSavedCard, saveCard } from '@/lib/savedCards'
+import { POLL_MS } from '@/lib/useLiveCard'
 import { I18nProvider } from '@/lib/i18n'
 import CardPage, { CardBody, formatVerified } from '@/pages/CardPage'
 import { MemoryRouter } from 'react-router-dom'
@@ -30,7 +31,7 @@ function cachedResponse(card: CardView, fetchedAt: number) {
 const open = () => renderPage(<CardPage />, `/c/${ID}`, '/c/:id')
 const tick = () =>
   act(async () => {
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(POLL_MS)
   })
 
 afterEach(() => {

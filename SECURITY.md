@@ -15,18 +15,19 @@ Open a private security advisory on the GitHub repository. Do not open a public 
 | Hallucination | The model invents a place or an injury | Quote grounding: every value needs a verbatim quote found in the user's own words (NFKC, casefold, fuzzy ≥ 92, works for Devanagari and Gurmukhi). Ungrounded values are excluded from matching, priority and script. | `verify/grounding.py` |
 | Fake or outdated forwards | An old "dam gates opened" message resurfaces | Every forward is matched against the official CAP alert chain. Its status is derived from the chain on every read, so a cancellation reaches every shared link. A related-hazard match can never tell someone to stand down. | `domain/registry.py`, `domain/matching.py`, `domain/cards.py` |
 | Fake photos | Screenshot, stock image, old photo | `looks_like_screenshot_or_stock` blocks the photo from corroborating anything. EXIF time versus capture time gives a "photo may be old" warning. | `verify/engine.py` |
-| Tampering with follow-up calls | Editing the clarify state to change a field | `analysis_token` is HMAC-SHA256 signed (secret from Secret Manager), expires after 30 min, and is checked with constant-time comparison. Stale question ids are rejected with 409. | `security.py`, `services/witness.py` |
-| Link guessing | Enumerating shared cards | Card ids are `secrets.token_urlsafe(16)` (128 bits). Only the SHA-256 of the id is stored. Firestore TTL deletes cards after 24 h, and the server also checks expiry on read. | `domain/cards.py`, `repo.py` |
-| Unauthorised alert changes | Someone cancels a real alert | Console endpoints need a bearer token (`CONSOLE_TOKEN` in Secret Manager), compared in constant time. | `security.py`, `routers/console.py` |
-| Abuse / cost attacks | Scripted floods of `/api/check` | slowapi per-IP limits on the first `X-Forwarded-For` hop: check 10/min, analyze 10/min, transcribe 15/min, share 10/min. Body cap 8 MB is enforced before parsing. Cloud Run `--max-instances 5`. | `security.py`, routers |
+| Tampering with follow-up calls | Editing the clarify state to change a field | `analysis_token` is HMAC-SHA256 signed (`CARD_HMAC_KEY`, at least 32 characters, from the host's environment variables), expires after 30 min, and is checked with constant-time comparison. Stale question ids are rejected with 409. | `security.py`, `services/witness.py` |
+| Link guessing | Enumerating shared cards | Card ids are `secrets.token_urlsafe(16)` (128 bits). Only the SHA-256 of the id is stored. Cards expire after 24 h: every read in both repositories treats an expired card as not found, and expired rows are purged from SQLite at startup and periodically. | `domain/cards.py`, `repo/` |
+| Unauthorised alert changes | Someone cancels a real alert | Console endpoints need a bearer token (`CONSOLE_ADMIN_TOKEN`, at least 16 characters, from the host's environment variables), compared in constant time. | `security.py`, `routers/console.py` |
+| Abuse / cost attacks | Scripted floods of `/api/check` | slowapi per-IP limits on the first `X-Forwarded-For` hop: check 10/min, analyze 10/min, transcribe 15/min, share 10/min. Body cap 8 MB is enforced before parsing. One replica with one worker bounds the compute an attacker can use. | `security.py`, routers |
+| Free-tier quota exhaustion | A script burns the day's Gemini quota so real users get nothing | Per-IP rate limits (above), a 10-minute answer cache (repeats cost nothing), and a daily cap on real Gemini calls (`GEMINI_DAILY_CALL_CAP`, default 400) counted per IST day in the database. From 90% of the cap, demo samples serve recorded answers. At 100%, or when both models return 429/5xx, analysis **fails closed** with "AI check busy" and safe guidance; it never guesses. Call 112, offline help and first aid do not depend on Gemini at all. | `gemini/guard.py`, `gemini/client.py` |
 | Malicious uploads | Polyglot files, huge images, decompression bombs | Images are checked by magic bytes with Pillow `verify()` (JPEG/PNG/WebP only), limited to 5 MB, then re-encoded to JPEG (max 1600 px), which strips all metadata. Audio is limited to 3 MB, checked by magic bytes, and transcoded by `ffmpeg` with fixed arguments, no shell, `-t 60` and a 15 s timeout. Text is limited to 2000 chars. Errors are 413/415. | `security.py`, `gemini/tasks.py` |
 | Data leakage | Transcripts or coordinates in logs | Uploads are processed in memory and multipart spooling is pinned to memory, so they are never written to disk or storage. Logs are structlog JSON with route, status, latency, model and token counts only, never text, images, coordinates or prompts. Clients get generic errors; details go only to logs. | `main.py`, `gemini/client.py`, `logs.py` |
 | XSS / clickjacking | Injected script in a card | Strict CSP (`script-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`). React escapes all text. No `dangerouslySetInnerHTML`. | `security.py` |
-| Secret exposure | Keys in the repo or browser | No secrets in the repo. `.env` is gitignored, and `.env.example` holds placeholders only. The Gemini API key lives only in Secret Manager (`gemini-api-key`) and reaches the container as an env var through `--set-secrets`; it is never in code, commits or the frontend. No Maps key is deployed. CI runs gitleaks, and a test greps tracked files for key patterns. | `config.py`, `.github/workflows/ci.yml`, `tests/test_invariants.py` |
+| Secret exposure | Keys in the repo or browser | No secrets in the repo. The three secrets (`GEMINI_API_KEY`, `CARD_HMAC_KEY`, `CONSOLE_ADMIN_TOKEN`) exist only as environment variables on the host (Railway or Render variables). They are typed `SecretStr`, so they never appear in logs or reprs, and startup fails fast if one is missing or too short. `.env` is gitignored, and `.env.example` holds placeholders only. No key ever reaches the frontend. CI runs gitleaks, and a test greps tracked files for key patterns. | `config.py`, `.github/workflows/ci.yml`, `tests/test_invariants.py` |
 | Fake all-clear | "Lockdown lifted in Zone B, forward to all" from an unknown sender while the containment alert is in force | Gemini only extracts whether the forward relaxes or reinforces a restriction, with a verbatim quote. The flag counts only if the quote is grounded in the message and the matched chain is live. The rules then return DO_NOT_FORWARD with an urgent tone and the `contradicts_active_alert` reason first, while the verdict stays the chain's own. The check is recomputed on every read, so the warning goes away if the authority cancels the alert. | `domain/risk_policy.py`, `services/check.py`, `domain/cards.py` |
 | Stale status shown as current | A phone offline for hours still shows "active" for a cancelled alert | Offline, a saved card is greyed and labelled "Can't re-check offline" with its last-verified time. Cards are cached with NetworkFirst, so a fresh server answer always wins when there is a connection, and a 404 (revoked or expired card) deletes the cached and saved copies. | `frontend/vite.config.ts`, `frontend/src/lib/useLiveCard.ts`, `frontend/src/lib/savedCards.ts` |
 | Leaking emergency contacts | Contact names or numbers sent to the server or written to logs | Contacts are stored only in this browser's `localStorage` (`sarthi.contacts`). No code path sends them to the server: SMS links are opened by the phone's own SMS app. A test spies on `fetch` and `console` while using every control on `/offline` and the notify flow, and finds no contact data in any request or log. | `frontend/src/lib/contacts.ts`, `frontend/src/test/offline.test.tsx` |
-| Supply chain | Vulnerable dependency | All Python dependencies are pinned and npm uses a lockfile. Dependabot covers pip, npm and Actions. CI runs `pip-audit` and `npm audit`. | `requirements.txt`, `.github/dependabot.yml` |
+| Supply chain | Vulnerable dependency | All Python dependencies are pinned and npm uses a lockfile. Dependabot covers pip, npm, Actions and the Docker base images. CI runs `pip-audit` and `npm audit`. | `requirements.txt`, `.github/dependabot.yml` |
 
 ## Headers (every response, API and static)
 
@@ -52,16 +53,28 @@ The service worker precaches the app shell: HTML, hashed JS and CSS, fonts and i
 - **Queued reports**: kept in IndexedDB (`sarthi-queue`) on the device until they are sent, then deleted. The user can delete a draft at any time. Images of 1 MB or more are not queued.
 - **GPS** is read only when the user presses a button, and is kept in memory, not stored.
 
-## Cloud least privilege
+## Secrets and configuration
 
-The service runs as the project's default compute service account (lean setup, see decision 16):
-- `roles/datastore.user`: cards and the alert registry.
-- `roles/secretmanager.secretAccessor`, granted **per secret** (`gemini-api-key`, `card-hmac-key`, `console-admin-token`), not project-wide.
-- `roles/run.builder`: needed by `gcloud run deploy --source` builds.
+- **Where secrets live.** Only in the hosting platform's environment variables: `GEMINI_API_KEY`, `CARD_HMAC_KEY` and `CONSOLE_ADMIN_TOKEN`. There is no secret manager, service account or key file, because the project uses no Google Cloud service other than the Gemini API (see the README's *Cost & hosting*).
+- **Fail fast.** `app/config.py` declares all three as required `SecretStr` fields with minimum lengths (`CARD_HMAC_KEY` at least 32 characters, `CONSOLE_ADMIN_TOKEN` at least 16). A missing or short secret stops the server at startup with a validation error instead of running with a weak default.
+- **Generating them.** `python -c "import secrets;print(secrets.token_urlsafe(48))"`. Rotating a secret is a variable change and a restart; rotating `CARD_HMAC_KEY` only invalidates Witness analyses that are still in progress.
+- **In the repository.** `.env` is gitignored, `.env.example` holds placeholders only, and CI runs gitleaks on the full history.
+- **Scripts.** `scripts/model_smoke.py` reads the key from the environment or `backend/.env` and never prints it. `scripts/smoke_test.sh` needs no secret at all.
 
-No Vertex AI role is needed: Gemini is called through the Developer API key. A dedicated runtime service account is the first hardening step after the hackathon.
+## Storage
 
-No service-account key files are created. The container runs as a non-root user (uid 10001). CORS is not enabled: the API and the app are the same origin.
+- **SQLite**, one file at `DB_PATH` (`/data/sarthi.db` on a mounted volume). Every query is parameterised; no SQL is built from user input.
+- **Ownership.** The container starts as root only to create the database directory and give it to the app user, then drops to uid 10001 with `setpriv` before the server starts (`scripts/docker-entrypoint.sh`). The web server never runs as root.
+- **What is stored.** Alert chains (demo sample data), shared cards (verified fields only, keyed by the SHA-256 of the share id) and one counter per day of Gemini calls. No transcript, photo, audio, prompt or contact is ever written to the database.
+- **Expiry.** Reads treat an expired card as not found, and expired rows are purged at startup and periodically on writes.
+
+## Gemini free tier and data use
+
+The Gemini API is used on its free tier. Under Google's terms for unpaid use, content sent to the API may be used to improve Google's products. So the demo runs on **SIMULATED** data, and users are told not to submit sensitive personal information. SARTHI-112 sends Gemini only what one analysis needs, never stores images or audio (they are processed in memory for one request), and never logs prompts or answers.
+
+## Container
+
+The image is `python:3.12-slim` with ffmpeg. The server process runs as uid 10001, uvicorn runs one worker, and CORS is not enabled because the API and the app share one origin. CI builds the image and checks that the running process is uid 10001.
 
 ## Safety limits
 

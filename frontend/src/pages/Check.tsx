@@ -1,21 +1,31 @@
 import { MapPin } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { PrivacyNotice } from '@/components/AiMeta'
+import { CharCounter } from '@/components/CharCounter'
 import { StepList } from '@/components/Motion'
 import { Button } from '@/components/ui/button'
-import { ApiError, checkMessage } from '@/lib/api'
+import { ApiError, checkMessage, type SampleId } from '@/lib/api'
 import { useI18n, type StringKey } from '@/lib/i18n'
 
 const MAX = 2000
 
-const SAMPLES: { key: StringKey; text: string }[] = [
+/**
+ * Sample forwards. Each has a server-side id: while the text is untouched the id is sent, and the
+ * server uses its own canonical copy of the text (recorded answer when the AI quota is low).
+ */
+export const SAMPLES: { key: StringKey; id: SampleId; text: string }[] = [
   {
     key: 'sampleFlood',
+    id: 'check-flood',
     text: 'Sutlej ka paani badh raha hai, Ludhiana mein flood aa gaya, turant ghar khali karo! Sabko forward karo',
   },
-  { key: 'sampleDam', text: 'भाखड़ा डैम के गेट खोल दिए गए हैं, नंगल और रोपड़ खाली करो, सबको भेजो' },
-  { key: 'sampleRain', text: 'Heavy rain in Phagwara, LPU ke paas underpass mein paani bhara hai' },
+  { key: 'sampleDam', id: 'check-dam', text: 'भाखड़ा डैम के गेट खोल दिए गए हैं, नंगल और रोपड़ खाली करो, सबको भेजो' },
+  { key: 'sampleRain', id: 'check-rain', text: 'Heavy rain in Phagwara, LPU ke paas underpass mein paani bhara hai' },
 ]
+
+/** Router state handed to the card page when the AI check was busy: the user's own words, for offline guidance. */
+export type BusyCheckState = { ownText: string }
 
 type Geo = { lat: number; lng: number; accuracy_m: number }
 type GeoState = { kind: 'idle' } | { kind: 'asking' } | { kind: 'ok'; geo: Geo } | { kind: 'denied' }
@@ -38,6 +48,8 @@ export default function Check() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [text, setText] = useState('')
+  // A picked sample; dropped as soon as the user edits the text (then it is their own input).
+  const [sampleId, setSampleId] = useState<SampleId | null>(null)
   const [geo, setGeo] = useState<GeoState>({ kind: 'idle' })
   const [busy, setBusy] = useState(false)
   const [step, setStep] = useState(0)
@@ -86,8 +98,10 @@ export default function Check() {
     setStep(0)
     setBusy(true)
     try {
-      const res = await checkMessage({ text: trimmed, ...(geo.kind === 'ok' ? geo.geo : {}) })
-      navigate(`/c/${encodeURIComponent(res.card.id)}`)
+      const res = await checkMessage({ text: trimmed, sampleId, ...(geo.kind === 'ok' ? geo.geo : {}) })
+      // Busy AI: the card page shows offline basic guidance, picked on this phone from the user's own words.
+      const state: BusyCheckState | undefined = res.card.ai?.busy ? { ownText: trimmed } : undefined
+      navigate(`/c/${encodeURIComponent(res.card.id)}`, state ? { state } : undefined)
     } catch (err) {
       const code = err instanceof ApiError ? err.code : 'server'
       setError(code === 'rate-limited' ? 'errRate' : code === 'invalid' ? 'errInvalid' : 'errGeneric')
@@ -123,22 +137,31 @@ export default function Check() {
           <textarea
             id="msg"
             value={text}
-            onChange={(e) => setText(e.target.value.slice(0, MAX))}
+            onChange={(e) => {
+              setText(e.target.value.slice(0, MAX))
+              setSampleId(null)
+            }}
             maxLength={MAX}
             rows={6}
-            aria-describedby="msg-count"
+            aria-describedby="msg-count msg-privacy"
             className="w-full rounded-xl border-2 border-line bg-surface p-3 text-lg"
           />
-          <p id="msg-count" className="text-sm text-ink-soft">
-            {MAX - text.length} {t('charsLeft')}
-          </p>
+          <CharCounter id="msg-count" used={text.length} max={MAX} label={t('charsLeft')} />
+          <PrivacyNotice id="msg-privacy" />
         </div>
 
         <fieldset className="grid gap-2">
           <legend className="mb-2 font-semibold">{t('trySample')}</legend>
           <div className="flex flex-wrap gap-2">
             {SAMPLES.map((s) => (
-              <Button key={s.key} variant="outline" onClick={() => setText(s.text)}>
+              <Button
+                key={s.key}
+                variant="outline"
+                onClick={() => {
+                  setText(s.text)
+                  setSampleId(s.id)
+                }}
+              >
                 {t(s.key)}
               </Button>
             ))}

@@ -1,7 +1,8 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { AiMetaLine } from '@/components/AiMeta'
 import { StatusBadge } from '@/components/Status'
-import type { Detection, VerificationCheck } from '@/lib/api'
+import type { AiMeta, Detection, VerificationCheck } from '@/lib/api'
 import { toRect } from '@/lib/boxes'
 import { fieldLabel, useW } from '@/lib/witnessStrings'
 
@@ -50,12 +51,15 @@ export function EvidencePanel({
   transcript,
   photoUrl,
   detections,
+  ai = null,
   onClose,
 }: {
   check: VerificationCheck
   transcript: string
   photoUrl: string | null
   detections: Detection[]
+  /** Who read the report (model and prompt version), or that it is a recorded sample. */
+  ai?: AiMeta | null
   onClose: () => void
 }) {
   const { w, wk } = useW()
@@ -147,6 +151,7 @@ export function EvidencePanel({
           {check.sources.map((s) => wk(`source_${s}`, s)).join(', ')}
         </p>
       )}
+      <AiMetaLine ai={ai} />
     </section>
   )
 }

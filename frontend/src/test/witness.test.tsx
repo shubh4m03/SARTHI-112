@@ -64,6 +64,7 @@ function incident(over: Partial<IncidentCard> = {}): IncidentCard {
     location: { lat: 31.2536, lng: 75.7037, accuracy_m: 20 },
     warnings: ['photo_recent'],
     generated_at: '2026-12-09T10:00:00Z',
+    ai: null,
     call_112: 'tel:112',
     ...over,
   }

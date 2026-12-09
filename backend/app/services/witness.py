@@ -5,6 +5,7 @@ expiring `analysis_token`, so nothing about the report is stored until the user 
 """
 
 import asyncio
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -13,10 +14,12 @@ from fastapi import HTTPException
 from app.config import get_settings
 from app.domain.cards import new_card_id
 from app.gemini.client import LLM
+from app.gemini.samples import Sample, witness_fixture
 from app.gemini.tasks import analyze_image, extract_incident
 from app.repo import Repo, now_utc
 from app.rules.card import build_incident_card, by_field, clarifying_question
 from app.schemas import (
+    AiMeta,
     ExtractionResult,
     GeoPoint,
     ImageAnalysis,
@@ -29,24 +32,46 @@ from app.security import sign_payload, verify_payload
 from app.verify.engine import provenance_warnings, run_checks
 
 
-def _token(
-    checks: list[VerificationCheck], gps: GeoPoint | None, warnings: list[str], asked: set[str]
-) -> str:
+@dataclass
+class State:
+    checks: list[VerificationCheck]
+    gps: GeoPoint | None
+    warnings: list[str]
+    asked: set[str]
+    ai: AiMeta | None
+
+
+def _token(st: State) -> str:
     return sign_payload(
         {
-            "checks": [c.model_dump(mode="json") for c in checks],
-            "location": gps.model_dump() if gps else None,
-            "warnings": warnings,
-            "asked": sorted(asked),
+            "checks": [c.model_dump(mode="json") for c in st.checks],
+            "location": st.gps.model_dump() if st.gps else None,
+            "warnings": st.warnings,
+            "asked": sorted(st.asked),
+            "ai": st.ai.model_dump(mode="json") if st.ai else None,
         }
     )
 
 
-def _state(token: str) -> tuple[list[VerificationCheck], GeoPoint | None, list[str], set[str]]:
+def _state(token: str) -> State:
     p: dict[str, Any] = verify_payload(token)
-    checks = [VerificationCheck.model_validate(c) for c in p["checks"]]
-    gps = GeoPoint.model_validate(p["location"]) if p["location"] else None
-    return checks, gps, list(p["warnings"]), set(p["asked"])
+    return State(
+        checks=[VerificationCheck.model_validate(c) for c in p["checks"]],
+        gps=GeoPoint.model_validate(p["location"]) if p["location"] else None,
+        warnings=list(p["warnings"]),
+        asked=set(p["asked"]),
+        ai=AiMeta.model_validate(p["ai"]) if p.get("ai") else None,
+    )
+
+
+def _card(st: State, now: datetime) -> IncidentCard:
+    card = build_incident_card(st.checks, st.gps, st.warnings, st.asked, now)
+    card.ai = st.ai
+    return card
+
+
+async def _given[T](value: T) -> T:
+    return value
 
 
 async def analyze(
@@ -57,12 +82,19 @@ async def analyze(
     gps: GeoPoint | None,
     exif_time: datetime | None,
     captured_at: datetime | None,
+    sample: Sample | None = None,
 ) -> tuple[ExtractionResult | None, ImageAnalysis | None, IncidentCard, str]:
+    # A demo sample: the server's own canonical text; its recorded fixture when preferred.
+    if sample is not None:
+        text = sample.text
+    fixture = await witness_fixture(sample, repo) if sample else None
     # Extraction and vision run concurrently; vision never sees the user's words.
-    ex, img = await asyncio.gather(
-        extract_incident(llm, text),
-        analyze_image(llm, image) if image else asyncio.sleep(0, result=None),
+    ex_out, img_out = await asyncio.gather(
+        _given(fixture) if fixture else extract_incident(llm, text),
+        analyze_image(llm, image) if image else _given(None),
     )
+    ex = ex_out.value
+    img = img_out.value if img_out else None
     warnings: list[str] = []
     if ex is None:
         warnings.append("analysis_failed")  # fail closed: generic card, every field MISSING
@@ -78,8 +110,8 @@ async def analyze(
         now,
     )
     warnings += check_warnings + provenance_warnings(img, exif_time, captured_at)
-    card = build_incident_card(checks, gps, warnings, set(), now)
-    return ex, img, card, _token(checks, gps, warnings, set())
+    st = State(checks, gps, warnings, set(), ex_out.ai)
+    return ex, img, _card(st, now), _token(st)
 
 
 def apply_answer(checks: list[VerificationCheck], question_id: str, answer: str) -> None:
@@ -131,20 +163,19 @@ def apply_answer(checks: list[VerificationCheck], question_id: str, answer: str)
 
 
 def clarify(token: str, question_id: str, answer: str) -> tuple[IncidentCard, str]:
-    checks, gps, warnings, asked = _state(token)
-    pending = clarifying_question(checks, asked)
+    st = _state(token)
+    pending = clarifying_question(st.checks, st.asked)
     if pending is None or pending.id != question_id:
         raise HTTPException(status_code=409, detail="That question is no longer open.")
-    apply_answer(checks, question_id, answer)
-    asked.add(question_id)
-    card = build_incident_card(checks, gps, warnings, asked, now_utc())
-    return card, _token(checks, gps, warnings, asked)
+    apply_answer(st.checks, question_id, answer)
+    st.asked.add(question_id)
+    return _card(st, now_utc()), _token(st)
 
 
 async def share(repo: Repo, token: str) -> str:
-    checks, gps, warnings, asked = _state(token)
+    st = _state(token)
     now = now_utc()
-    card = build_incident_card(checks, gps, warnings, asked, now)
+    card = _card(st, now)
     card.clarifying_question = None  # responders see facts, not the caller's open questions
     card_id, id_hash = new_card_id()
     await repo.put_card(

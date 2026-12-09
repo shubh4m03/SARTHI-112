@@ -1,0 +1,44 @@
+"""The storage interface shared by every backend, plus small time helpers."""
+
+from datetime import UTC, date, datetime, timedelta, timezone
+from typing import Protocol
+
+from app.schemas import AlertChain, CapMessage, StoredCard
+
+# India Standard Time as a fixed offset (no tzdata dependency). Gemini usage days use IST.
+IST = timezone(timedelta(hours=5, minutes=30))
+USAGE_KEEP_DAYS = 3
+PURGE_EVERY_S = 60.0
+
+
+class ChainNotFound(LookupError):
+    pass
+
+
+class Repo(Protocol):
+    async def list_chains(self) -> list[AlertChain]: ...
+    async def get_chain(self, chain_id: str) -> AlertChain | None: ...
+    async def put_chain(self, chain: AlertChain) -> None: ...
+    async def append_message(self, chain_id: str, msg: CapMessage) -> AlertChain: ...
+    async def put_card(self, card: StoredCard) -> None: ...
+    async def get_card(self, id_hash: str) -> StoredCard | None: ...
+    async def incr_gemini_calls(self, day: str) -> int: ...
+    async def get_gemini_calls(self, day: str) -> int: ...
+    async def purge_expired(self, now: datetime) -> int: ...
+
+
+def now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+def usage_cutoff_day(now: datetime) -> str:
+    """Usage rows for days before this IST date are older than USAGE_KEEP_DAYS and purged."""
+    today: date = now.astimezone(IST).date()
+    return (today - timedelta(days=USAGE_KEEP_DAYS)).isoformat()
+
+
+def iso_utc(moment: datetime) -> str:
+    """Fixed-width ISO-8601 UTC string, so text comparison matches time order."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")

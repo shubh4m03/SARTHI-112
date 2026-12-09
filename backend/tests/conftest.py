@@ -1,17 +1,25 @@
-from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+import os
 
-import pytest
-from fastapi.testclient import TestClient
+# Test configuration, set BEFORE the app is imported (Settings fail fast without secrets).
+os.environ.setdefault("GEMINI_API_KEY", "test-gemini-key-not-real")
+os.environ.setdefault("CARD_HMAC_KEY", "test-card-hmac-key-0123456789abcdef-not-real")
+os.environ.setdefault("CONSOLE_ADMIN_TOKEN", "test-console-admin-token")
+os.environ.setdefault("REPO_BACKEND", "memory")
 
-from app.config import get_settings
-from app.main import create_app
-from app.repo import MemoryRepo, set_repo
-from app.schemas import AlertChain, CapMessage, Hazard, MsgType, Severity
-from app.security import limiter
+from collections.abc import Iterator  # noqa: E402
+from datetime import UTC, datetime, timedelta  # noqa: E402
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.config import get_settings  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.repo import MemoryRepo, set_repo  # noqa: E402
+from app.schemas import AlertChain, CapMessage, Hazard, MsgType, Severity  # noqa: E402
+from app.security import limiter  # noqa: E402
 
 NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
-CONSOLE = {"Authorization": "Bearer dev-console-token"}
+CONSOLE = {"Authorization": f"Bearer {get_settings().console_admin_token.get_secret_value()}"}
 
 
 @pytest.fixture

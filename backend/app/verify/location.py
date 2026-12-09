@@ -1,12 +1,12 @@
-"""Location check: spoken place vs phone GPS, through Google Geocoding and haversine distance."""
+"""Location check, GPS-only by design (no map lookups, no paid APIs).
 
-from app.domain.geo import haversine_m
+The phone's GPS fix is the verified location. A place the caller names is kept as their words
+and is never checked against a map, so it alone stays UNCONFIRMED.
+"""
+
 from app.schemas import GeoPoint, GroundedStr, Source, Status, VerificationCheck
-from app.services.maps import geocode, maps_enabled
 from app.verify.grounding import is_grounded
 
-VERIFIED_M = 500
-APPROX_M = 2000
 WEAK_GPS_M = 1000
 
 
@@ -45,47 +45,13 @@ async def verify_location(
             check(Status.UNCONFIRMED, "Share your location to confirm this place.", ["text"]),
             warnings,
         )
-    if not maps_enabled():
-        # GPS-only mode (no Maps key): the phone's fix is the verified location; the spoken
-        # place is kept as the caller's words.
-        return (
-            check(
-                Status.VERIFIED,
-                "Location from your phone's GPS. The place you named was not checked on a map.",
-                ["gps"],
-            ),
-            warnings,
-        )
-    point = await geocode(place, gps)
-    if point is None:
-        return (
-            check(
-                Status.UNCONFIRMED, "Could not find this place on the map. Using your GPS.", ["gps"]
-            ),
-            warnings,
-        )
-    dist = haversine_m(gps.lat, gps.lng, point.lat, point.lng)
-    ev = {"geocoded": point.model_dump(), "distance_m": round(dist)}
-    if dist <= VERIFIED_M:
-        return check(
-            Status.VERIFIED,
-            "The place you named matches your GPS.",
-            ["text", "gps", "geocoding"],
-            **ev,
-        ), warnings
-    if dist <= APPROX_M:
-        return check(
-            Status.CORROBORATED,
-            f"The place you named is about {dist / 1000:.1f} km from your GPS.",
-            ["text", "gps", "geocoding"],
-            **ev,
-        ), warnings
+    # Both a named place and GPS: the phone's fix is the verified location; the spoken
+    # place is kept as the caller's words.
     return (
         check(
-            Status.CONFLICT,
-            f"You said “{place}”, but your phone is {dist / 1000:.1f} km away.",
-            ["text", "gps", "geocoding"],
-            **ev,
+            Status.VERIFIED,
+            "Location from your phone's GPS. The place you named was not checked on a map.",
+            ["gps"],
         ),
         warnings,
     )

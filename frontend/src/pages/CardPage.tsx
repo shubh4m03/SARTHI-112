@@ -1,15 +1,21 @@
 import { Copy, QrCode, Share2, TriangleAlert, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { AiBusyBanner, AiMetaLine } from '@/components/AiMeta'
 import { EvidenceGraph } from '@/components/EvidenceGraph'
 import { WitnessCardSection } from '@/components/Incident'
+import { Call112 } from '@/components/Layout'
 import { Seal, StatusBadge, VerdictStamp } from '@/components/Status'
 import { Button } from '@/components/ui/button'
 import type { CardView, OfficialView } from '@/lib/api'
+import { classifyIncident } from '@/lib/classify'
+import { firstAidFor } from '@/lib/firstaid'
 import { useI18n, type Lang } from '@/lib/i18n'
 import { useLiveCard } from '@/lib/useLiveCard'
 import { useReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
+import { useW } from '@/lib/witnessStrings'
+import type { BusyCheckState } from '@/pages/Check'
 
 const QrBlock = lazy(() => import('@/components/QrBlock'))
 
@@ -160,6 +166,50 @@ function Official({ o }: { o: OfficialView }) {
   )
 }
 
+/**
+ * The AI check was busy, so nothing was read or matched: fail closed. Generic safe advice, Call 112,
+ * and (only from the user's own words, on this phone) the curated first-aid card. Never claims a check.
+ */
+function BusyGuidance({ ownText }: { ownText: string | null }) {
+  const { t, lang } = useI18n()
+  const { w, wk } = useW()
+  const type = ownText ? classifyIncident(ownText) : 'UNKNOWN'
+  const aid = type === 'UNKNOWN' ? null : firstAidFor(type, lang)
+  return (
+    <>
+      <AiBusyBanner />
+      <section aria-labelledby="todo-h" data-tone="urgent" className="grid gap-3 rounded-xl border-2 border-st-conflict bg-surface p-4">
+        <h2 id="todo-h" className="font-serif text-xl font-semibold">
+          {t('whatToDo')}
+        </h2>
+        <p data-testid="busy-guidance" className="text-lg font-semibold">
+          {t('busyGuidance')}
+        </p>
+        <Call112 className="min-h-16 w-full text-xl" />
+      </section>
+      {aid && (
+        <section aria-labelledby="busy-aid-h" className="grid gap-2 rounded-xl border border-line bg-surface p-4">
+          <h2 id="busy-aid-h" className="font-serif text-xl font-semibold">
+            {w('firstAid')}
+          </h2>
+          <p className="text-sm font-semibold">{w('offlineTitle')}</p>
+          <p>
+            {w('offlineGuess')}: <span data-testid="busy-type">{wk(`type_${type}`, type)}</span>
+          </p>
+          <ol className="list-decimal grid gap-1 pl-6 text-lg" lang={lang} data-testid="busy-first-aid">
+            {aid.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <p className="text-sm text-ink-soft" lang={lang}>
+            {aid.attribution}
+          </p>
+        </section>
+      )}
+    </>
+  )
+}
+
 function Share({ card }: { card: CardView }) {
   const { t } = useI18n()
   const [copied, setCopied] = useState(false)
@@ -219,19 +269,25 @@ export function CardBody({
   card,
   changedAt,
   offline = false,
+  ownText = null,
 }: {
   card: CardView
   changedAt: number | null
   /** The status can't be re-checked: it is shown greyed, under a "Can't re-check offline" badge. */
   offline?: boolean
+  /** The user's own words, kept on this phone, for offline guidance when the AI check was busy. */
+  ownText?: string | null
 }) {
   const { t, tk } = useI18n()
-  const cancelled = card.verdict === 'OFFICIAL_CANCELLED'
+  // AI check busy (quota, outage, daily cap): fail closed. Never shows a verdict the AI did not reach.
+  const busy = card.kind === 'check' && card.ai?.busy === true
+  const verdict = busy ? 'CANNOT_CHECK' : card.verdict
+  const cancelled = verdict === 'OFFICIAL_CANCELLED'
   const reduced = useReducedMotion()
   // Revocation moment: when polling sees the authority change the alert, the stamp slams in
   // (250 ms, once per authority version). Only the stamp moves; Call 112 never animates.
   const slam = changedAt !== null && !reduced
-  const stampKey = `${card.verdict}-${card.official?.version ?? 0}`
+  const stampKey = `${verdict}-${card.official?.version ?? 0}`
   // Greyed with a filter, not opacity: grayscale keeps luminance, so text contrast stays >= 4.5:1.
   const stale = offline && 'grayscale'
   const contradicts = card.risk?.reasons.includes(CONTRADICTS) ?? false
@@ -267,19 +323,22 @@ export function CardBody({
         </p>
       )}
 
-      {card.verdict && (
+      {verdict && (
         <div className="flex flex-wrap items-center gap-3">
-          <VerdictStamp key={stampKey} verdict={card.verdict} className={cn(slam && 'stamp-slam', stale)} />
+          <VerdictStamp key={stampKey} verdict={verdict} className={cn(slam && 'stamp-slam', stale)} />
           {offline && <StatusBadge status="UNVERIFIABLE_OFFLINE" />}
         </div>
       )}
-      {!card.verdict && offline && (
+      {!verdict && offline && (
         <div className="justify-self-start">
           <StatusBadge status="UNVERIFIABLE_OFFLINE" />
         </div>
       )}
+      <AiMetaLine ai={card.kind === 'witness' ? card.witness?.ai : card.ai} />
 
-      {card.risk && (
+      {busy && <BusyGuidance ownText={ownText} />}
+
+      {!busy && card.risk && (
         <section
           aria-labelledby="todo-h"
           data-tone={card.risk.tone}
@@ -313,9 +372,9 @@ export function CardBody({
         </section>
       )}
 
-      {card.official && <Official o={card.official} />}
+      {!busy && card.official && <Official o={card.official} />}
 
-      {card.match_reasons.length > 0 && (
+      {!busy && card.match_reasons.length > 0 && (
         <section aria-labelledby="why-h" className="grid gap-2">
           <h2 id="why-h" className="font-serif text-lg font-semibold">
             {t('whyMatched')}
@@ -328,7 +387,7 @@ export function CardBody({
         </section>
       )}
 
-      {card.claim_fields.length > 0 && (
+      {!busy && card.claim_fields.length > 0 && (
         <section aria-labelledby="claims-h" className="grid gap-2">
           <h2 id="claims-h" className="font-serif text-lg font-semibold">
             {t('claimsTitle')}
@@ -365,6 +424,9 @@ export function CardBody({
 export default function CardPage() {
   const { id = '' } = useParams()
   const { t, tk } = useI18n()
+  // Set by the Check page only when the AI check was busy; stays in this tab's history, never sent.
+  const routeState = useLocation().state as Partial<BusyCheckState> | null
+  const ownText = typeof routeState?.ownText === 'string' ? routeState.ownText : null
   const live = useLiveCard(id)
   const focused = useRef(false)
 
@@ -409,7 +471,7 @@ export default function CardPage() {
           </Link>
         </section>
       )}
-      {card && <CardBody card={card} changedAt={changedAt} offline={offline} />}
+      {card && <CardBody card={card} changedAt={changedAt} offline={offline} ownText={ownText} />}
       {card && (
         <Link to="/check" className="justify-self-start py-3 text-lg font-semibold underline">
           {t('checkAnother')}

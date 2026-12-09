@@ -1,4 +1,5 @@
-"""The four Gemini tasks. Each returns a validated model, or None to fail closed."""
+"""The four Gemini tasks. Each returns an Outcome: a validated model (or None to fail closed)
+plus the AI metadata recorded on the card."""
 
 import asyncio
 
@@ -7,14 +8,14 @@ from google.genai import types
 
 from app.gemini import prompts
 from app.gemini.client import LLM
-from app.gemini.structured import structured, wrap_user_text
+from app.gemini.structured import Outcome, structured, unavailable, wrap_user_text
 from app.schemas import ClaimExtraction, ExtractionResult, ImageAnalysis, Transcript
 
 log = structlog.get_logger()
 FFMPEG_TIMEOUT_S = 15
 
 
-async def extract_claims(llm: LLM, text: str) -> ClaimExtraction | None:
+async def extract_claims(llm: LLM, text: str) -> Outcome[ClaimExtraction]:
     return await structured(
         llm,
         task="extract_claims",
@@ -24,7 +25,7 @@ async def extract_claims(llm: LLM, text: str) -> ClaimExtraction | None:
     )
 
 
-async def extract_incident(llm: LLM, text: str) -> ExtractionResult | None:
+async def extract_incident(llm: LLM, text: str) -> Outcome[ExtractionResult]:
     return await structured(
         llm,
         task="extract_incident",
@@ -34,7 +35,7 @@ async def extract_incident(llm: LLM, text: str) -> ExtractionResult | None:
     )
 
 
-async def analyze_image(llm: LLM, jpeg: bytes) -> ImageAnalysis | None:
+async def analyze_image(llm: LLM, jpeg: bytes) -> Outcome[ImageAnalysis]:
     """Independent call: gets ONLY the image, never the user's words."""
     return await structured(
         llm,
@@ -81,10 +82,10 @@ async def to_flac(audio: bytes) -> bytes | None:
     return out if proc.returncode == 0 and out else None
 
 
-async def transcribe(llm: LLM, audio: bytes) -> Transcript | None:
+async def transcribe(llm: LLM, audio: bytes) -> Outcome[Transcript]:
     flac = await to_flac(audio)
     if flac is None:
-        return None
+        return Outcome(None, unavailable(busy=False))
     return await structured(
         llm,
         task="transcribe",

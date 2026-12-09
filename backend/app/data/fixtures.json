@@ -1,0 +1,162 @@
+{
+  "_about": "Recorded Gemini extraction outputs for the demo samples. Served only for a sample_id, when DEMO_FIXTURES=1 or 90% of the daily Gemini cap is used. They run through the same grounding, matching and rules as a live answer. Texts must equal frontend/src/pages/Check.tsx SAMPLES and Witness.tsx SAMPLE_REPORT exactly.",
+  "samples": {
+    "check-flood": {
+      "mode": "check",
+      "text": "Sutlej ka paani badh raha hai, Ludhiana mein flood aa gaya, turant ghar khali karo! Sabko forward karo",
+      "extraction": {
+        "hazard": {
+          "value": "FLOOD",
+          "quote": "flood aa gaya",
+          "confidence": 0.9
+        },
+        "place": {
+          "value": "Ludhiana",
+          "quote": "Ludhiana",
+          "confidence": 0.9
+        },
+        "claimed_source": {
+          "value": null,
+          "quote": null,
+          "confidence": 0.0
+        },
+        "claimed_instruction": {
+          "value": "Leave home immediately",
+          "quote": "turant ghar khali karo",
+          "confidence": 0.9
+        },
+        "claimed_time": {
+          "value": null,
+          "quote": null,
+          "confidence": 0.0
+        },
+        "direction": {
+          "value": "PROTECTIVE",
+          "quote": "turant ghar khali karo",
+          "confidence": 0.9
+        },
+        "forward_pressure": true,
+        "language": "hi-Latn",
+        "suspicious_instructions_detected": false
+      }
+    },
+    "check-dam": {
+      "mode": "check",
+      "text": "भाखड़ा डैम के गेट खोल दिए गए हैं, नंगल और रोपड़ खाली करो, सबको भेजो",
+      "extraction": {
+        "hazard": {
+          "value": "DAM_RELEASE",
+          "quote": "डैम के गेट खोल दिए",
+          "confidence": 0.9
+        },
+        "place": {
+          "value": "नंगल",
+          "quote": "नंगल",
+          "confidence": 0.9
+        },
+        "claimed_source": {
+          "value": null,
+          "quote": null,
+          "confidence": 0.0
+        },
+        "claimed_instruction": {
+          "value": "Evacuate Nangal and Ropar",
+          "quote": "नंगल और रोपड़ खाली करो",
+          "confidence": 0.9
+        },
+        "claimed_time": {
+          "value": null,
+          "quote": null,
+          "confidence": 0.0
+        },
+        "direction": {
+          "value": "PROTECTIVE",
+          "quote": "खाली करो",
+          "confidence": 0.9
+        },
+        "forward_pressure": true,
+        "language": "hi-IN",
+        "suspicious_instructions_detected": false
+      }
+    },
+    "check-rain": {
+      "mode": "check",
+      "text": "Heavy rain in Phagwara, LPU ke paas underpass mein paani bhara hai",
+      "extraction": {
+        "hazard": {
+          "value": "HEAVY_RAIN",
+          "quote": "Heavy rain",
+          "confidence": 0.9
+        },
+        "place": {
+          "value": "Phagwara",
+          "quote": "Phagwara",
+          "confidence": 0.9
+        },
+        "claimed_source": {
+          "value": null,
+          "quote": null,
+          "confidence": 0.0
+        },
+        "claimed_instruction": {
+          "value": null,
+          "quote": null,
+          "confidence": 0.0
+        },
+        "claimed_time": {
+          "value": null,
+          "quote": null,
+          "confidence": 0.0
+        },
+        "direction": {
+          "value": "UNKNOWN",
+          "quote": null,
+          "confidence": 0.0
+        },
+        "forward_pressure": false,
+        "language": "hi-Latn",
+        "suspicious_instructions_detected": false
+      }
+    },
+    "witness-1": {
+      "mode": "witness",
+      "text": "Truck hit a bike near LPU main gate, do log ghayal hain, ek aadmi road pe pada hai, khoon nikal raha hai, gaadiyan abhi bhi chal rahi hain",
+      "extraction": {
+        "incident_type": {
+          "value": "ROAD_CRASH",
+          "quote": "Truck hit a bike",
+          "confidence": 0.9
+        },
+        "location_text": {
+          "value": "LPU main gate",
+          "quote": "near LPU main gate",
+          "confidence": 0.9
+        },
+        "people_involved": {
+          "value": 2,
+          "quote": "do log ghayal hain",
+          "confidence": 0.9
+        },
+        "conditions": [
+          {
+            "code": "BLEEDING",
+            "description": "A person is bleeding",
+            "quote": "khoon nikal raha hai",
+            "confidence": 0.9
+          }
+        ],
+        "hazards": [
+          {
+            "code": "MOVING_TRAFFIC",
+            "description": "Vehicles are still moving",
+            "quote": "gaadiyan abhi bhi chal rahi hain",
+            "confidence": 0.9
+          }
+        ],
+        "language": "hi-Latn",
+        "suspicious_instructions_detected": false,
+        "missing_critical": []
+      }
+    }
+  }
+}

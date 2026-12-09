@@ -16,7 +16,8 @@ export type LiveCard =
       verifiedAt: number | null
     }
 
-export const POLL_MS = 5000
+/** Shared-card poll interval. 10 s keeps a free-tier server comfortable; 304s keep each poll tiny. */
+export const POLL_MS = 10_000
 
 /** Signature of what the authority can change. A different value means "the card changed". */
 function signature(card: CardView): string {
@@ -28,7 +29,7 @@ const latest = (a: number | null, b: number | null) => (a === null ? b : b === n
 const browserOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
 /**
- * Loads a shared card and polls it every 5 s with If-None-Match (304 when unchanged).
+ * Loads a shared card and polls it every POLL_MS (10 s) with If-None-Match (304 when unchanged).
  * Polling pauses while the tab is hidden and resumes, with an immediate check, when visible.
  * Offline (no network, a failed fetch, or the service worker's cached copy) never passes as current:
  * the last card stays on screen with offline: true and the time it was last verified.

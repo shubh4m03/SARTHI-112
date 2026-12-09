@@ -2,9 +2,9 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # ---------------------------------------------------------------- shared enums
 
@@ -166,12 +166,25 @@ class Transcript(BaseModel):
     language: str = "und"
 
 
+# ---------------------------------------------------------------- AI metadata
+
+
+class AiMeta(BaseModel):
+    """Where a card's AI reading came from. Shown as evidence metadata, never as a verdict."""
+
+    source: Literal["live", "cache", "sample", "unavailable"]
+    model: str | None = None  # the model that answered (None for samples and failures)
+    prompt_version: str
+    busy: bool = False  # True: quota, rate limit or outage on both models, or daily cap hit
+
+
+SampleId = Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[a-z0-9-]+$")]
+
+
 # ---------------------------------------------------------------- verification
 
 
-Source = Literal[
-    "voice", "text", "image", "gps", "geocoding", "official_alert", "registry", "witnesses", "user"
-]
+Source = Literal["voice", "text", "image", "gps", "official_alert", "registry", "witnesses", "user"]
 
 
 class VerificationCheck(BaseModel):
@@ -312,6 +325,7 @@ class IncidentCard(BaseModel):
     location: GeoPoint | None = None
     warnings: list[str] = Field(default_factory=list)
     generated_at: datetime
+    ai: AiMeta | None = None
     call_112: Literal["tel:112"] = "tel:112"
 
 
@@ -326,6 +340,7 @@ class CheckSnapshot(BaseModel):
     match_reasons: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     fail_closed: bool = False
+    ai: AiMeta | None = None
 
 
 class StoredCard(BaseModel):
@@ -379,6 +394,7 @@ class CardView(BaseModel):
     match_reasons: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     witness: IncidentCard | None = None
+    ai: AiMeta | None = None
     call_112: Literal["tel:112"] = "tel:112"
 
 
@@ -386,10 +402,18 @@ class CardView(BaseModel):
 
 
 class CheckRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    text: str = Field(default="", max_length=2000)
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
     accuracy_m: float | None = Field(default=None, ge=0)
+    # A demo sample: the server uses its own canonical text and ignores `text`.
+    sample_id: SampleId | None = None
+
+    @model_validator(mode="after")
+    def _text_or_sample(self) -> "CheckRequest":
+        if not self.text and self.sample_id is None:
+            raise ValueError("text is required")
+        return self
 
 
 class CheckResponse(BaseModel):

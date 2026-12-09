@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.domain.cards import CONTRADICTS_REASON, build_view, new_card_id
 from app.domain.matching import Match, match_chain
 from app.gemini.client import LLM
+from app.gemini.samples import Sample, check_fixture
 from app.gemini.tasks import extract_claims
 from app.repo import Repo, now_utc
 from app.schemas import (
@@ -143,11 +144,16 @@ def apply_match(
 
 
 async def run_check(
-    llm: LLM, repo: Repo, text: str, gps: GeoPoint | None
+    llm: LLM, repo: Repo, text: str, gps: GeoPoint | None, sample: Sample | None = None
 ) -> tuple[CardView, ClaimExtraction]:
-    ex = await extract_claims(llm, text)
-    fail_closed = ex is None
-    ex = ex or ClaimExtraction()
+    # A demo sample: the server's own canonical text; its recorded fixture when preferred.
+    if sample is not None:
+        text = sample.text
+    outcome = (await check_fixture(sample, repo) if sample else None) or await extract_claims(
+        llm, text
+    )
+    fail_closed = outcome.value is None
+    ex = outcome.value or ClaimExtraction()
     checks, grounded = ground_claims(ex, text)
     warnings: list[str] = []
     if ex.forward_pressure:
@@ -174,6 +180,7 @@ async def run_check(
             match_reasons=match.reasons if match else [],
             warnings=warnings,
             fail_closed=fail_closed,
+            ai=outcome.ai,
         ),
     )
     await repo.put_card(stored)

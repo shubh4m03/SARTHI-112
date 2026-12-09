@@ -1,7 +1,7 @@
 // Report queue: drafts saved on this phone while offline, sent in order when back online.
 // Draft content (text, coordinates, photo) never leaves the phone except to /api/witness/analyze,
 // and is never logged.
-import { ApiError, request, type AnalyzeResponse } from '@/lib/api'
+import { ApiError, request, type AnalyzeResponse, type SampleId } from '@/lib/api'
 import type { Lang } from '@/lib/i18n'
 
 export interface Draft {
@@ -154,6 +154,8 @@ export interface ReportInput {
   gps?: { lat: number; lng: number; accuracy: number } | null
   capturedAt: string
   exifTime?: string | null
+  /** Untouched sample report only (never stored in drafts); sent as sample_id. */
+  sampleId?: SampleId | null
 }
 
 /** POST /api/witness/analyze with the real capture time and a timeout (a timeout counts as a network error). */
@@ -168,6 +170,7 @@ export function analyzeReport(input: ReportInput, timeoutMs = ANALYZE_TIMEOUT_MS
   }
   fd.append('captured_at', input.capturedAt)
   if (input.exifTime) fd.append('exif_time', input.exifTime)
+  if (input.sampleId) fd.append('sample_id', input.sampleId)
   const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined
   return request<AnalyzeResponse>('/api/witness/analyze', { method: 'POST', body: fd, signal })
 }

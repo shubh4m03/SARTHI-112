@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from pydantic import BaseModel, Field
 
 from app.gemini.client import LLM, get_llm
+from app.gemini.samples import get_sample
 from app.gemini.tasks import transcribe
 from app.repo import Repo, get_repo
 from app.schemas import (
@@ -72,26 +73,29 @@ async def transcribe_audio(
 ) -> Transcript:
     data = validate_audio(await _read_limited(audio, MAX_AUDIO_BYTES))
     result = await transcribe(llm, data)
-    if result is None:
+    if result.value is None:
         raise HTTPException(status_code=502, detail="Could not hear that. Please type instead.")
-    return result
+    return result.value
 
 
 @router.post("/witness/analyze")
 @limiter.limit("10/minute")
 async def analyze(
     request: Request,
-    text: Annotated[str, Form(max_length=4000)],
+    text: Annotated[str, Form(max_length=4000)] = "",
     image: Annotated[UploadFile | None, File()] = None,
     lat: Annotated[float | None, Form(ge=-90, le=90)] = None,
     lng: Annotated[float | None, Form(ge=-180, le=180)] = None,
     accuracy_m: Annotated[float | None, Form(ge=0)] = None,
     captured_at: Annotated[str | None, Form(max_length=40)] = None,
     exif_time: Annotated[str | None, Form(max_length=40)] = None,
+    sample_id: Annotated[str | None, Form(max_length=40, pattern=r"^[a-z0-9-]+$")] = None,
     llm: LLM = Depends(get_llm),
     repo: Repo = Depends(get_repo),
 ) -> AnalyzeResponse:
-    clean = validate_text(text)
+    # With a sample_id the server's canonical sample text is used and `text` is ignored.
+    sample = get_sample(sample_id, "witness") if sample_id else None
+    clean = sample.text if sample else validate_text(text)
     jpeg = None
     if image is not None and image.filename:
         jpeg = sanitize_image(await _read_limited(image, MAX_IMAGE_BYTES))
@@ -101,7 +105,7 @@ async def analyze(
         else None
     )
     ex, img, card, token = await witness.analyze(
-        llm, repo, clean, jpeg, gps, _parse_time(exif_time), _parse_time(captured_at)
+        llm, repo, clean, jpeg, gps, _parse_time(exif_time), _parse_time(captured_at), sample
     )
     return AnalyzeResponse(extraction=ex, image_analysis=img, card=card, analysis_token=token)
 

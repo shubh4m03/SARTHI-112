@@ -1,17 +1,13 @@
-"""Witness mode end to end with fake Gemini and mocked Maps."""
+"""Witness mode end to end with fake Gemini. Location is GPS-only (no map lookups)."""
 
 import io
 import time
 
-import httpx
 import pytest
-import respx
 from PIL import Image, ImageDraw
 
-from app.config import get_settings
 from app.gemini.client import GeminiError, set_llm
 from app.security import sign_payload
-from app.services.maps import GEOCODE_URL
 from tests.fakes import FakeLLM, gv
 
 SAMPLE = (
@@ -90,13 +86,6 @@ def llm():
     set_llm(None)
 
 
-@pytest.fixture
-def maps_key(monkeypatch):
-    from pydantic import SecretStr
-
-    monkeypatch.setattr(get_settings(), "maps_api_key", SecretStr("test-key"))
-
-
 def analyze(client, text=SAMPLE, image=None, **form):
     files = {"image": ("p.jpg", image, "image/jpeg")} if image is not None else None
     data = {"text": text, **{k: str(v) for k, v in form.items()}}
@@ -105,13 +94,6 @@ def analyze(client, text=SAMPLE, image=None, **form):
 
 def fields(card):
     return {f["field"]: f for f in card["fields"]}
-
-
-def geocode_at(lat, lng):
-    return httpx.Response(
-        200,
-        json={"status": "OK", "results": [{"geometry": {"location": {"lat": lat, "lng": lng}}}]},
-    )
 
 
 # ---------------------------------------------------------------- the demo sample
@@ -273,50 +255,7 @@ def test_flood_matches_official_alert(client, llm):
 # ---------------------------------------------------------------- location
 
 
-@respx.mock
-@pytest.mark.parametrize(
-    ("geo", "status"),
-    [
-        ((31.2550, 75.7040), "VERIFIED"),
-        ((31.2670, 75.7037), "CORROBORATED"),
-        ((31.2806, 75.7037), "CONFLICT"),
-    ],
-)
-def test_location_distance_bands(client, llm, maps_key, geo, status):
-    respx.get(GEOCODE_URL).mock(return_value=geocode_at(*geo))
-    f = fields(analyze(client, **LPU).json()["card"])
-    assert f["location"]["status"] == status
-    assert {"text", "gps", "geocoding"} <= set(f["location"]["sources"])
-
-
-@respx.mock
-def test_location_conflict_question_and_answers(client, llm, maps_key):
-    respx.get(GEOCODE_URL).mock(return_value=geocode_at(31.2806, 75.7037))
-    body = analyze(client, **LPU).json()
-    q = body["card"]["clarifying_question"]
-    assert q["id"] == "location_conflict"
-    assert "3.0 km" in q["text"]["en"]
-    r = client.post(
-        "/api/witness/clarify",
-        json={"analysis_token": body["analysis_token"], "question_id": q["id"], "answer": "no"},
-    )
-    assert r.status_code == 200
-    loc = fields(r.json()["card"])["location"]
-    assert loc["status"] == "VERIFIED" and loc["sources"] == ["gps"]
-    assert "LPU main gate" not in r.json()["card"]["operator_script"]["en"]
-
-
-@respx.mock
-def test_geocode_miss_and_error(client, llm, maps_key):
-    respx.get(GEOCODE_URL).mock(
-        return_value=httpx.Response(200, json={"status": "ZERO_RESULTS", "results": []})
-    )
-    assert fields(analyze(client, **LPU).json()["card"])["location"]["status"] == "UNCONFIRMED"
-    respx.get(GEOCODE_URL).mock(side_effect=httpx.ConnectTimeout("t"))
-    assert fields(analyze(client, **LPU).json()["card"])["location"]["status"] == "UNCONFIRMED"
-
-
-def test_location_without_key_gps_only_and_missing(client, llm):
+def test_location_gps_only_and_missing(client, llm):
     llm.scripts["extract_incident"] = [extraction(location_text=gv(None, None))]
     f = fields(analyze(client, **LPU).json()["card"])
     assert f["location"]["status"] == "VERIFIED"
@@ -446,6 +385,7 @@ def test_transcribe(client, llm, monkeypatch):
         == 413
     )
     llm.scripts["transcribe"] = [GeminiError("x")]
+    llm.cache.clear()  # the same audio would otherwise be served from the 10-minute cache
     assert (
         client.post("/api/transcribe", files={"audio": ("a.webm", webm, "audio/webm")}).status_code
         == 502
@@ -492,8 +432,8 @@ def test_type_no_answer_keeps_photo_as_hint(client, llm):
     assert r.json()["card"]["operator_script"]["en"].startswith("Emergency: emergency")
 
 
-def test_gps_only_mode_without_maps_key(client, llm):
-    """No Maps key: GPS is the verified location, the spoken place stays the caller's words."""
+def test_gps_only_location(client, llm):
+    """GPS is the verified location, the spoken place stays the caller's words."""
     loc = fields(analyze(client, **LPU).json()["card"])["location"]
     assert loc["status"] == "VERIFIED"
     assert loc["sources"] == ["gps"]

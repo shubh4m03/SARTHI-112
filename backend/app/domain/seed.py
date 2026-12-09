@@ -5,8 +5,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from app.domain.registry import derive_status
 from app.repo import Repo
-from app.schemas import AlertChain, CapMessage
+from app.schemas import AlertChain, CapMessage, ChainState
 
 SEED_FILE = Path(__file__).resolve().parent.parent / "data" / "registry_seed.json"
 
@@ -30,11 +31,24 @@ def load_seed(now: datetime) -> list[AlertChain]:
     ]
 
 
+def _is_expired_demo(chain: AlertChain, now: datetime) -> bool:
+    status = derive_status(chain, now)
+    return chain.demo_sample and status is not None and status.state is ChainState.EXPIRED
+
+
 async def seed_registry(repo: Repo, now: datetime, *, force: bool = False) -> int:
-    """Write the demo chains. Without `force`, only when the registry is empty."""
-    if not force and await repo.list_chains():
-        return 0
-    chains = load_seed(now)
-    for chain in chains:
-        await repo.put_chain(chain)
-    return len(chains)
+    """Write the demo chains, with relative times anchored at `now`. Returns chains written.
+
+    Idempotent without `force` (safe on every start with a persistent database): a missing
+    demo chain is inserted, a demo chain that has EXPIRED is replaced by a fresh seed, and
+    every other existing chain (e.g. one the console updated or cancelled) is left alone.
+    With `force` (console reset) every demo chain is overwritten.
+    """
+    existing = {c.chain_id: c for c in await repo.list_chains()}
+    written = 0
+    for chain in load_seed(now):
+        current = existing.get(chain.chain_id)
+        if force or current is None or _is_expired_demo(current, now):
+            await repo.put_chain(chain)
+            written += 1
+    return written

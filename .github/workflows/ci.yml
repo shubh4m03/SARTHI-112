@@ -1,5 +1,8 @@
 name: CI
 
+# Zero-cost pipeline: GitHub-hosted runners on a public repo. No cloud credentials, no deploy,
+# and no live Gemini calls (backend tests set dummy secrets in conftest.py and stub the model).
+
 on:
   push:
     branches: [main]
@@ -49,6 +52,53 @@ jobs:
       - run: npm run size
       - name: npm audit (non-blocking)
         run: npm audit --audit-level=high || true
+
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax
+        run: |
+          bash -n scripts/smoke_test.sh
+          sh -n scripts/docker-entrypoint.sh
+      - name: shellcheck
+        run: shellcheck -S warning scripts/smoke_test.sh scripts/docker-entrypoint.sh
+      - name: railway.json is valid JSON
+        run: python3 -m json.tool railway.json > /dev/null
+
+  docker:
+    # Builds the same image Railway builds, then boots it the way a platform does: as root with
+    # a root-owned volume on /data. Nothing is pushed. Throwaway secrets are
+    # generated per run, and no Gemini call is made.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t sarthi-112:ci .
+      - name: Boot with a root-owned /data volume and probe health
+        run: |
+          docker volume create sarthi-data
+          docker run -d --name sarthi -p 8080:8080 -v sarthi-data:/data \
+            -e GEMINI_API_KEY="ci-$(openssl rand -hex 8)" \
+            -e CARD_HMAC_KEY="$(openssl rand -hex 32)" \
+            -e CONSOLE_ADMIN_TOKEN="$(openssl rand -hex 16)" \
+            sarthi-112:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/api/healthz; then echo; break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/api/healthz > /dev/null
+          curl -fsS -o /dev/null http://localhost:8080/manifest.webmanifest
+          curl -fsS -o /dev/null http://localhost:8080/sw.js
+      - name: Runs as uid 10001 and owns the database
+        run: |
+          test "$(docker exec sarthi sh -c 'cat /proc/1/status' | awk '/^Uid:/ {print $2}')" = "10001"
+          docker exec -u 10001 sarthi test -w /data
+          docker exec sarthi ls -ln /data
+          test "$(docker exec sarthi stat -c %u /data/sarthi.db)" = "10001"
+      - name: Container logs
+        if: always()
+        run: docker logs sarthi || true
 
   secrets:
     runs-on: ubuntu-latest

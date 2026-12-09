@@ -5,12 +5,20 @@
 **/.mypy_cache
 **/.ruff_cache
 **/.coverage
+**/htmlcov
+**/coverage
+**/*.db
+**/*.db-*
 .git
 .github
 backend/tests
+backend/bench
 frontend/dist
 **/.env
 **/.env.*
 demo
 docs
 *.md
+# Only the entrypoint is needed from scripts/.
+scripts/*
+!scripts/docker-entrypoint.sh

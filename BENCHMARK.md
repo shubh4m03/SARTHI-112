@@ -21,11 +21,13 @@
 | Mode | What runs | Accuracy | p50 | p95 |
 |---|---|---|---|---|
 | Offline (CI) | Gold extraction, then the real grounding, matching, derive_status and risk_policy | **30 / 30 (100%)** | 13 ms | 29.5 ms |
-| Live | Gemini API, then the same pipeline | Run after deploy: `python -m bench.run_benchmark --live` | n/a | n/a |
+| Live | Gemini API (free tier), then the same pipeline | Run on demand: `python -m bench.run_benchmark --live` | n/a | n/a |
 
 Offline mode isolates the deterministic layer, the part that decides what people are told. It runs in CI (`tests/test_benchmark.py`), so a regression in the rules fails the build.
 
-Live mode measures Gemini's extraction plus the rules end to end. It needs `GEMINI_API_KEY` in the environment.
+Live mode measures Gemini's extraction plus the rules end to end. It needs `GEMINI_API_KEY` in the environment (or `backend/.env`), along with the app's other required settings, `CARD_HMAC_KEY` and `CONSOLE_ADMIN_TOKEN`. One run makes about 30 real calls against the free-tier quota, so run it once, not in a loop, and never in CI.
+
+The offline run needs no key and no network. Separately, the app's demo samples can be served from recorded fixtures (`DEMO_FIXTURES=1`, or automatically from 90% of the daily cap). Those fixtures are for keeping the live demo working when quota is low; they are not used by this benchmark and do not count as live accuracy.
 
 During development, case c25 found a real safety bug. A related-hazard match against a cancelled alert told the user to stand down. The fix: only an exact hazard match can stand a user down (`domain/cards.py`).
 

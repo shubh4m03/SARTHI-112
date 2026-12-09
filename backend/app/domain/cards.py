@@ -64,10 +64,12 @@ def build_view(
         created_at=stored.created_at,
         expire_at=stored.expire_at,
         witness=stored.witness,
+        ai=stored.witness.ai if stored.witness else None,
     )
     snap = stored.check
     if snap is None:
         return view
+    view.ai = snap.ai
     status = derive_status(chain, now) if chain is not None else None
     if (
         status is not None

@@ -72,9 +72,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 
 def client_ip(request: Request) -> str:
-    """The client address as seen by Google's front end.
+    """The client address as seen by the hosting platform's front proxy.
 
-    Cloud Run APPENDS the connecting address to X-Forwarded-For, so the last entry is the one
+    The proxy APPENDS the connecting address to X-Forwarded-For, so the last entry is the one
     a client cannot forge; earlier entries are whatever the client sent.
     """
     forwarded = request.headers.get("x-forwarded-for", "")
@@ -88,6 +88,7 @@ limiter = Limiter(key_func=client_ip)
 
 
 def validate_text(text: str) -> str:
+    """Trimmed text, at most MAX_TEXT_CHARS (2000) characters, or a 4xx."""
     text = text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Text is required.")
@@ -148,7 +149,7 @@ def sign_payload(payload: dict[str, Any], ttl_s: int | None = None) -> str:
     ttl = ttl_s if ttl_s is not None else settings.analysis_token_ttl_s
     body = json.dumps({"p": payload, "exp": int(time.time()) + ttl}, separators=(",", ":"))
     raw = body.encode()
-    key = settings.analysis_hmac_key.get_secret_value().encode()
+    key = settings.card_hmac_key.get_secret_value().encode()
     sig = hmac.new(key, raw, hashlib.sha256).digest()
     return f"{_b64(raw)}.{_b64(sig)}"
 
@@ -160,7 +161,7 @@ def verify_payload(token: str) -> dict[str, Any]:
         sig = _unb64(sig_b64)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail="Invalid token.") from exc
-    key = get_settings().analysis_hmac_key.get_secret_value().encode()
+    key = get_settings().card_hmac_key.get_secret_value().encode()
     if not hmac.compare_digest(hmac.new(key, raw, hashlib.sha256).digest(), sig):
         raise HTTPException(status_code=400, detail="Invalid token.")
     data = json.loads(raw)
@@ -172,7 +173,7 @@ def verify_payload(token: str) -> dict[str, Any]:
 
 def require_console(authorization: str = Header(default="")) -> None:
     """Bearer-token guard for the issuing-authority console."""
-    expected = get_settings().console_token.get_secret_value()
+    expected = get_settings().console_admin_token.get_secret_value()
     supplied = authorization.removeprefix("Bearer ").strip()
     if not supplied or not secrets.compare_digest(supplied.encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="Unauthorized.")

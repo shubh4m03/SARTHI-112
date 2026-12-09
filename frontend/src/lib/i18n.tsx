@@ -134,6 +134,14 @@ const STRINGS = {
     linkExpired: 'This link has expired or does not exist.',
     checkAnother: 'Check another message',
     loading: 'Loading…',
+    privacyNotice:
+      "Don't include sensitive personal information. This demo uses Google's free Gemini tier, whose inputs may be used to improve Google products. SARTHI-112 never stores your photos or audio.",
+    aiBusy: 'AI check busy, showing offline basic guidance',
+    busyGuidance: "Don't forward it; call 112 if you are in danger.",
+    aiSampleBadge: 'Sample',
+    aiSampleLine: 'Sample (recorded) answer',
+    aiReadBy: 'Read by {model} · prompt {prompt}',
+    aiCached: 'cached',
   },
   hi: {
     call112: '112 पर कॉल करें',
@@ -261,6 +269,14 @@ const STRINGS = {
     linkExpired: 'यह लिंक समाप्त हो चुका है या मौजूद नहीं है।',
     checkAnother: 'दूसरा संदेश जाँचें',
     loading: 'लोड हो रहा है…',
+    privacyNotice:
+      'संवेदनशील निजी जानकारी न डालें। यह डेमो Google का मुफ़्त Gemini टियर इस्तेमाल करता है, जिसमें भेजी गई जानकारी Google के उत्पाद सुधारने में इस्तेमाल हो सकती है। SARTHI-112 आपकी फ़ोटो या ऑडियो कभी सेव नहीं करता।',
+    aiBusy: 'AI जाँच व्यस्त है, ऑफ़लाइन बुनियादी मार्गदर्शन दिखा रहे हैं',
+    busyGuidance: 'इसे फ़ॉरवर्ड न करें; ख़तरे में हों तो 112 पर कॉल करें।',
+    aiSampleBadge: 'नमूना',
+    aiSampleLine: 'नमूना (रिकॉर्ड किया गया) जवाब',
+    aiReadBy: '{model} ने पढ़ा · प्रॉम्प्ट {prompt}',
+    aiCached: 'कैश से',
   },
   pa: {
     call112: '112 ਤੇ ਕਾਲ ਕਰੋ',
@@ -388,6 +404,14 @@ const STRINGS = {
     linkExpired: 'ਇਹ ਲਿੰਕ ਖ਼ਤਮ ਹੋ ਗਿਆ ਹੈ ਜਾਂ ਮੌਜੂਦ ਨਹੀਂ ਹੈ।',
     checkAnother: 'ਹੋਰ ਸੁਨੇਹਾ ਜਾਂਚੋ',
     loading: 'ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ…',
+    privacyNotice:
+      'ਸੰਵੇਦਨਸ਼ੀਲ ਨਿੱਜੀ ਜਾਣਕਾਰੀ ਨਾ ਪਾਓ। ਇਹ ਡੈਮੋ Google ਦਾ ਮੁਫ਼ਤ Gemini ਟੀਅਰ ਵਰਤਦਾ ਹੈ, ਜਿਸ ਵਿੱਚ ਭੇਜੀ ਜਾਣਕਾਰੀ Google ਦੇ ਉਤਪਾਦ ਸੁਧਾਰਨ ਲਈ ਵਰਤੀ ਜਾ ਸਕਦੀ ਹੈ। SARTHI-112 ਤੁਹਾਡੀਆਂ ਫ਼ੋਟੋਆਂ ਜਾਂ ਆਡੀਓ ਕਦੇ ਸੇਵ ਨਹੀਂ ਕਰਦਾ।',
+    aiBusy: 'AI ਜਾਂਚ ਰੁੱਝੀ ਹੋਈ ਹੈ, ਆਫ਼ਲਾਈਨ ਮੁੱਢਲੀ ਸੇਧ ਵਿਖਾ ਰਹੇ ਹਾਂ',
+    busyGuidance: 'ਇਸਨੂੰ ਅੱਗੇ ਨਾ ਭੇਜੋ; ਖ਼ਤਰੇ ਵਿੱਚ ਹੋ ਤਾਂ 112 ਤੇ ਕਾਲ ਕਰੋ।',
+    aiSampleBadge: 'ਨਮੂਨਾ',
+    aiSampleLine: 'ਨਮੂਨਾ (ਰਿਕਾਰਡ ਕੀਤਾ) ਜਵਾਬ',
+    aiReadBy: '{model} ਨੇ ਪੜ੍ਹਿਆ · ਪ੍ਰੌਂਪਟ {prompt}',
+    aiCached: 'ਕੈਸ਼ ਤੋਂ',
   },
 } as const
 

@@ -1,32 +1,53 @@
-"""Runtime configuration, read from environment variables (and `.env` locally)."""
+"""Runtime configuration, read from environment variables (and `.env` locally).
+
+Required secrets have no defaults: a missing GEMINI_API_KEY, CARD_HMAC_KEY or
+CONSOLE_ADMIN_TOKEN fails startup with a pydantic ValidationError (fail closed).
+Gemini model names live only here.
+"""
 
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_SECRET_LEN = {"gemini_api_key": 1, "card_hmac_key": 32, "console_admin_token": 16}
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # hide_input_in_errors: a startup ValidationError must never print a secret.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     version: str = "1.0.0"
-    google_cloud_project: str = ""
-    google_cloud_location: str = "global"
+    # Secrets (required, no defaults).
+    gemini_api_key: SecretStr
+    card_hmac_key: SecretStr
+    console_admin_token: SecretStr
+    # Gemini Developer API (free tier).
     gemini_model: str = "gemini-2.5-flash"
-    # Local-dev fallback only. Production authenticates to Vertex AI through ADC.
-    gemini_api_key: SecretStr | None = None
-    maps_api_key: SecretStr | None = None
-    analysis_hmac_key: SecretStr = SecretStr("dev-only-not-secret-change-me")
-    console_token: SecretStr = SecretStr("dev-console-token")
-    repo_backend: Literal["memory", "firestore"] = "memory"
+    gemini_fallback_model: str = "gemini-2.5-flash-lite"
+    gemini_daily_call_cap: int = Field(default=400, ge=1)
+    demo_fixtures: bool = False
+    # Storage.
+    db_path: Path = Path("/data/sarthi.db")
+    repo_backend: Literal["memory", "sqlite"] = "sqlite"
     static_dir: Path = Path(__file__).resolve().parent.parent / "static"
     card_ttl_hours: int = 24
     analysis_token_ttl_s: int = 1800
     seed_demo_data: bool = True
 
+    @field_validator("gemini_api_key", "card_hmac_key", "console_admin_token")
+    @classmethod
+    def _secret_long_enough(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
+        name = info.field_name or ""
+        minimum = MIN_SECRET_LEN.get(name, 1)
+        if len(value.get_secret_value().strip()) < minimum:
+            # Never echo the value: only the field name and the rule.
+            raise ValueError(f"{name} must be at least {minimum} characters")
+        return value
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings()  # required fields come from the environment

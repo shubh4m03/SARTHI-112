@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import { StatusBadge } from '@/components/Status'
 import { I18nProvider } from '@/lib/i18n'
+import { POLL_MS } from '@/lib/useLiveCard'
 import CardPage, { CardBody } from '@/pages/CardPage'
 import Check from '@/pages/Check'
 import Console from '@/pages/Console'
@@ -83,14 +84,14 @@ describe('Card page', () => {
     expect(await screen.findByTestId('verdict-stamp')).toHaveTextContent('Official alert active')
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
+      await vi.advanceTimersByTimeAsync(POLL_MS)
     })
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock.mock.calls[1][1].headers).toEqual({ 'If-None-Match': '"e1"' })
     expect(screen.getByTestId('verdict-stamp')).toHaveTextContent('Official alert active')
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
+      await vi.advanceTimersByTimeAsync(POLL_MS)
     })
     await waitFor(() => expect(screen.getByTestId('verdict-stamp')).toHaveTextContent('Cancelled'))
     expect(screen.getByTestId('cancelled-overlay')).toBeInTheDocument()
@@ -116,12 +117,12 @@ describe('Card page', () => {
     await screen.findByTestId('verdict-stamp')
     const live = () => container.querySelector('.sr-only[aria-live="polite"]')?.textContent ?? ''
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
+      await vi.advanceTimersByTimeAsync(POLL_MS)
     })
     await waitFor(() => expect(live()).toContain('v2'))
     const first = live()
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
+      await vi.advanceTimersByTimeAsync(POLL_MS)
     })
     await waitFor(() => expect(live()).toContain('v3'))
     expect(live()).not.toBe(first)
@@ -137,7 +138,7 @@ describe('Card page', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     const calls = fetchMock.mock.calls.length
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(15000)
+      await vi.advanceTimersByTimeAsync(POLL_MS * 3)
     })
     expect(fetchMock.mock.calls.length).toBe(calls)
     vis.mockReturnValue('visible')

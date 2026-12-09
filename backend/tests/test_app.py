@@ -131,3 +131,51 @@ def test_service_worker_never_immutable_and_manifest_mimetype(client):
     # A nested look-alike is not the root service worker: normal caching rules apply.
     (static / "assets" / "sw.js").write_text("x")
     assert "immutable" in client.get("/assets/sw.js").headers["cache-control"]
+
+
+def test_validate_text_max_2000_chars():
+    import pytest
+    from fastapi import HTTPException
+
+    from app.security import MAX_TEXT_CHARS, validate_text
+
+    assert MAX_TEXT_CHARS == 2000
+    assert validate_text("  " + "a" * 2000 + "  ") == "a" * 2000
+    with pytest.raises(HTTPException) as exc:
+        validate_text("a" * 2001)
+    assert exc.value.status_code == 413
+    with pytest.raises(HTTPException):
+        validate_text("   ")
+
+
+def test_location_is_gps_only():
+    """No map lookups: a named place far from the GPS fix never yields CONFLICT."""
+    import asyncio
+
+    from app.schemas import GeoPoint, GroundedStr, Status
+    from app.verify.location import verify_location
+
+    text = "Accident near Amritsar bus stand"
+    place = GroundedStr(value="Amritsar bus stand", quote="Amritsar bus stand", confidence=0.9)
+    nothing = GroundedStr(value=None, quote=None, confidence=0.0)
+    gps = GeoPoint(lat=31.2536, lng=75.7037, accuracy_m=20)
+
+    both, _ = asyncio.run(verify_location(place, text, gps))
+    assert both.status is Status.VERIFIED and both.sources == ["gps"]
+    assert "not checked on a map" in both.reason
+    spoken, _ = asyncio.run(verify_location(place, text, None))
+    assert spoken.status is Status.UNCONFIRMED
+    gps_only, _ = asyncio.run(verify_location(nothing, text, gps))
+    assert gps_only.status is Status.VERIFIED
+    missing, _ = asyncio.run(verify_location(nothing, text, None))
+    assert missing.status is Status.MISSING
+    weak, warnings = asyncio.run(
+        verify_location(nothing, text, gps.model_copy(update={"accuracy_m": 5000}))
+    )
+    assert "gps_weak" in warnings and weak.status is Status.VERIFIED
+
+
+def test_maps_module_removed():
+    import importlib.util
+
+    assert importlib.util.find_spec("app.services.maps") is None

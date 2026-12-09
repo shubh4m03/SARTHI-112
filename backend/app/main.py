@@ -1,6 +1,5 @@
 """App factory: middleware, API routers, static files with SPA fallback."""
 
-import asyncio
 import mimetypes
 import re
 import time
@@ -18,7 +17,6 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
 from app.domain.seed import seed_registry
-from app.gemini.client import GeminiClient
 from app.logs import configure_logging
 from app.repo import get_repo, now_utc
 from app.routers import cards, check, console, health, witness
@@ -30,20 +28,29 @@ REQUEST_ID = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    if get_settings().seed_demo_data:
+    settings = get_settings()
+    # No startup call to Gemini (it would spend free-tier quota): log the configured names.
+    log.info(
+        "gemini_config",
+        model=settings.gemini_model,
+        fallback_model=settings.gemini_fallback_model,
+        daily_call_cap=settings.gemini_daily_call_cap,
+        demo_fixtures=settings.demo_fixtures,
+    )
+    repo = get_repo()
+    log.info("repo_ready", backend=settings.repo_backend)
+    try:
+        purged = await repo.purge_expired(now_utc())
+        log.info("repo_purged", rows=purged)
+    except Exception as exc:  # housekeeping never blocks startup
+        log.error("repo_purge_failed", error_type=type(exc).__name__)
+    if settings.seed_demo_data:
         try:
-            seeded = await seed_registry(get_repo(), now_utc())
+            seeded = await seed_registry(repo, now_utc())
             log.info("registry_seeded", chains=seeded)
         except Exception as exc:  # never block startup on the demo seed
             log.error("registry_seed_failed", error_type=type(exc).__name__)
-    check = None
-    settings = get_settings()
-    if settings.gemini_api_key or settings.google_cloud_project:
-        # Verify the configured Gemini model exists, without delaying startup or health checks.
-        check = asyncio.create_task(GeminiClient().check_model())
     yield
-    if check is not None and not check.done():
-        check.cancel()
 
 
 def create_app() -> FastAPI:

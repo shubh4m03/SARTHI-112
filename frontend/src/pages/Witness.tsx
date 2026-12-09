@@ -1,13 +1,15 @@
 import { Camera, Copy, Link2, MapPin, Mic, QrCode, Square, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { AiBusyBanner, AiMetaLine, PrivacyNotice } from '@/components/AiMeta'
+import { CharCounter } from '@/components/CharCounter'
 import { EvidencePanel } from '@/components/EvidencePanel'
 import { FieldRows, FirstAidCard, PriorityChip, ScriptPanel, Warnings } from '@/components/Incident'
 import { Call112 } from '@/components/Layout'
 import { StepList, VoiceBars } from '@/components/Motion'
 import { NotifyContacts } from '@/components/NotifyContacts'
 import { Button } from '@/components/ui/button'
-import { ApiError, witnessApi, type AnalyzeResponse, type IncidentCard, type VerificationCheck } from '@/lib/api'
+import { ApiError, witnessApi, type AnalyzeResponse, type IncidentCard, type SampleId, type VerificationCheck } from '@/lib/api'
 import { classifyIncident } from '@/lib/classify'
 import { firstAidFor } from '@/lib/firstaid'
 import { compressImage, readCaptureTime } from '@/lib/image'
@@ -22,6 +24,8 @@ const MAX_CHARS = 2000
 const MAX_RECORD_S = 60
 export const SAMPLE_REPORT =
   'Truck hit a bike near LPU main gate, do log ghayal hain, ek aadmi road pe pada hai, khoon nikal raha hai, gaadiyan abhi bhi chal rahi hain'
+/** Server-side id of SAMPLE_REPORT. Sent only while the text is untouched; the server uses its own copy. */
+export const SAMPLE_REPORT_ID: SampleId = 'witness-1'
 
 type Gps = { lat: number; lng: number; accuracy_m: number }
 type Step = 'report' | 'analyzing' | 'result' | 'offline'
@@ -329,6 +333,7 @@ function Result({
             </p>
             <PriorityChip priority={card.priority} />
           </div>
+          <AiMetaLine ai={card.ai} />
           <GoldenTimer startedAt={startedAt} />
           {times && (
             <p data-testid="draft-times">
@@ -360,6 +365,7 @@ function Result({
               transcript={transcript}
               photoUrl={photoUrl}
               detections={data.image_analysis?.detections ?? []}
+              ai={card.ai}
               onClose={() => setSelected(null)}
             />
           )}
@@ -378,8 +384,9 @@ function Result({
 }
 
 /**
- * Shown when the server cannot be reached. Everything here comes from the user's own words and
- * the curated first-aid library on the phone: no verification, no operator script, no AI claims.
+ * Shown when the server cannot be reached, or when it answered that the AI check is busy (fail closed).
+ * Everything here comes from the user's own words and the curated first-aid library on the phone:
+ * no verification, no operator script, no AI claims.
  */
 function OfflineResult({
   text,
@@ -387,6 +394,7 @@ function OfflineResult({
   gps,
   at,
   draftNote,
+  busy = false,
   onSave,
   onBack,
   onReset,
@@ -396,6 +404,8 @@ function OfflineResult({
   gps: Gps | null
   at: Date
   draftNote: WKey | null
+  /** The server was reached but the AI check was busy. Nothing to save for later: the report was sent. */
+  busy?: boolean
   onSave: () => void
   onBack: () => void
   onReset: () => void
@@ -418,7 +428,7 @@ function OfflineResult({
         <h1 id="offline-h" ref={headingRef} tabIndex={-1} className="font-serif text-3xl font-semibold outline-none">
           {w('offlineTitle')}
         </h1>
-        <p>{w('offlineExplain')}</p>
+        {busy ? <AiBusyBanner /> : <p>{w('offlineExplain')}</p>}
         <p className="text-lg">
           <span className="font-semibold">{w('offlineGuess')}: </span>
           <span data-testid="offline-type">{label}</span>
@@ -442,7 +452,7 @@ function OfflineResult({
         </section>
       )}
       <div className="grid gap-2">
-        {!saved && (
+        {!saved && !busy && (
           <Button variant="outline" onClick={onSave} className="justify-self-start">
             {w('saveDraft')}
           </Button>
@@ -462,6 +472,8 @@ export default function Witness() {
   const { w, lang } = useW()
   const [step, setStep] = useState<Step>('report')
   const [text, setText] = useState('')
+  // The picked sample; dropped as soon as the text is edited or added to (then it is the user's own input).
+  const [sampleId, setSampleId] = useState<SampleId | null>(null)
   const [voiceNote, setVoiceNote] = useState<WKey | null>(null)
   const [transcribing, setTranscribing] = useState(false)
   const [photo, setPhoto] = useState<{ blob: Blob; url: string; exif: string | null } | null>(null)
@@ -472,7 +484,7 @@ export default function Witness() {
   const [progress, setProgress] = useState(0)
   const [result, setResult] = useState<AnalyzeResponse | null>(null)
   const [startedAt, setStartedAt] = useState(0)
-  const [offline, setOffline] = useState<{ type: string; at: Date } | null>(null)
+  const [offline, setOffline] = useState<{ type: string; at: Date; busy: boolean } | null>(null)
   const [draftNote, setDraftNote] = useState<WKey | null>(null)
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [sent, setSent] = useState<Sent<AnalyzeResponse>[]>([])
@@ -489,6 +501,7 @@ export default function Witness() {
       try {
         const r = await witnessApi.transcribe(blob)
         setText((cur) => (cur ? `${cur} ${r.transcript}` : r.transcript).slice(0, MAX_CHARS))
+        setSampleId(null)
       } catch {
         setVoiceNote('transcribeFailed')
       } finally {
@@ -572,8 +585,8 @@ export default function Witness() {
     setError(null)
     setDraftNote(null)
     setStartedAt((s) => s || Date.now())
-    const goOffline = () => {
-      setOffline({ type: classifyIncident(clean), at: new Date() })
+    const goOffline = (busy = false) => {
+      setOffline({ type: classifyIncident(clean), at: new Date(), busy })
       setStep('offline')
     }
     if (navigator.onLine === false) return goOffline()
@@ -585,7 +598,10 @@ export default function Witness() {
         exifTime: photo?.exif ?? null,
         gps: toDraftGps(gps),
         capturedAt: new Date().toISOString(),
+        sampleId,
       })
+      // AI check busy: fail closed to the same offline basic guidance, from the user's own words.
+      if (r.card.ai?.busy) return goOffline(true)
       setResult(r)
       setStep('result')
     } catch (err) {
@@ -618,12 +634,32 @@ export default function Witness() {
     setOffline(null)
     setDraftNote(null)
     setText('')
+    setSampleId(null)
     setPhoto(null)
     setStartedAt(0)
     setStep('report')
   }
 
   const next = sent[0]
+  if (next && step !== 'analyzing' && step !== 'result' && next.result.card.ai?.busy) {
+    // A queued draft reached the server but the AI check was busy: same fail-closed guidance.
+    const drop = () => setSent((list) => list.slice(1))
+    const g = next.draft.gps
+    return (
+      <OfflineResult
+        key={next.draft.id}
+        text={next.draft.text}
+        type={classifyIncident(next.draft.text)}
+        gps={g ? { lat: g.lat, lng: g.lng, accuracy_m: g.accuracy } : null}
+        at={next.analyzedAt}
+        draftNote={null}
+        busy
+        onSave={drop}
+        onBack={drop}
+        onReset={drop}
+      />
+    )
+  }
   if (next && step !== 'analyzing' && step !== 'result') {
     return (
       <Result
@@ -650,6 +686,7 @@ export default function Witness() {
         gps={gps}
         at={offline.at}
         draftNote={draftNote}
+        busy={offline.busy}
         onSave={() => void saveDraft()}
         onBack={() => setStep('report')}
         onReset={reset}
@@ -683,7 +720,6 @@ export default function Witness() {
     )
   }
 
-  const left = MAX_CHARS - text.length
   return (
     <form onSubmit={submit} aria-labelledby="witness-h" className="grid gap-6 py-4">
       <div className="grid gap-2">
@@ -691,6 +727,7 @@ export default function Witness() {
           {w('title')}
         </h1>
         <p className="text-lg text-ink-soft">{w('intro')}</p>
+        <PrivacyNotice id="input-privacy" />
       </div>
 
       {drafts.length > 0 && (
@@ -730,6 +767,7 @@ export default function Witness() {
             size="lg"
             variant={recorder.recording ? 'danger' : 'primary'}
             aria-pressed={recorder.recording}
+            aria-describedby="input-privacy"
             onClick={() => (recorder.recording ? recorder.stop() : recorder.start())}
             disabled={transcribing}
           >
@@ -761,14 +799,22 @@ export default function Witness() {
           value={text}
           maxLength={MAX_CHARS}
           rows={6}
-          aria-describedby="report-help report-count"
-          onChange={(e) => setText(e.target.value)}
+          aria-describedby="report-help report-count input-privacy"
+          onChange={(e) => {
+            setText(e.target.value.slice(0, MAX_CHARS))
+            setSampleId(null)
+          }}
           className="w-full rounded-xl border-2 border-line bg-surface p-3 text-lg"
         />
-        <p id="report-count" className="text-sm text-ink-soft">
-          {left} {w('charsLeft')}
-        </p>
-        <Button variant="outline" className="justify-self-start" onClick={() => setText(SAMPLE_REPORT)}>
+        <CharCounter id="report-count" used={text.length} max={MAX_CHARS} label={w('charsLeft')} />
+        <Button
+          variant="outline"
+          className="justify-self-start"
+          onClick={() => {
+            setText(SAMPLE_REPORT)
+            setSampleId(SAMPLE_REPORT_ID)
+          }}
+        >
           {w('trySample')}
         </Button>
       </div>
@@ -791,7 +837,7 @@ export default function Witness() {
             type="file"
             accept="image/*"
             capture="environment"
-            aria-describedby="photo-help"
+            aria-describedby="photo-help input-privacy"
             className="sr-only"
             onChange={(e) => void onPhoto(e.target.files?.[0])}
           />

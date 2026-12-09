@@ -75,6 +75,20 @@ export interface OfficialView {
   history: HistoryEntry[]
 }
 
+/**
+ * How the AI part of a result was produced. Mirrors schemas.AiMeta.
+ * busy: the AI check was busy (quota, rate limit, outage or daily cap), so the result is the fail-closed one.
+ */
+export interface AiMeta {
+  source: 'live' | 'cache' | 'sample' | 'unavailable'
+  model: string | null
+  prompt_version: string
+  busy: boolean
+}
+
+/** Server-side sample ids: with one, the server uses its own canonical sample text, never the client's. */
+export type SampleId = 'check-flood' | 'check-dam' | 'check-rain' | 'witness-1'
+
 export interface CardView {
   id: string
   kind: 'check' | 'witness'
@@ -87,6 +101,7 @@ export interface CardView {
   match_reasons: string[]
   warnings: string[]
   witness: IncidentCard | null
+  ai: AiMeta | null
   call_112: 'tel:112'
 }
 
@@ -157,10 +172,13 @@ export interface CheckInput {
   lat?: number
   lng?: number
   accuracy_m?: number
+  /** Set only while the text is an untouched sample; sent as sample_id. */
+  sampleId?: SampleId | null
 }
 
 export function checkMessage(input: CheckInput): Promise<CheckResponse> {
-  return request<CheckResponse>('/api/check', jsonInit(input))
+  const { sampleId, ...body } = input
+  return request<CheckResponse>('/api/check', jsonInit(sampleId ? { ...body, sample_id: sampleId } : body))
 }
 
 // Headers added by the service worker (vite.config.ts) to the cached copy of GET /api/cards/{id}.
@@ -248,6 +266,7 @@ export interface IncidentCard {
   location: GeoPoint | null
   warnings: string[]
   generated_at: string
+  ai: AiMeta | null
   call_112: 'tel:112'
 }
 
@@ -282,6 +301,8 @@ export interface AnalyzeInput {
   lng?: number
   accuracy_m?: number
   exif_time?: string | null
+  /** Set only while the text is the untouched sample report; sent as sample_id. */
+  sampleId?: SampleId | null
 }
 
 export const witnessApi = {
@@ -301,6 +322,7 @@ export const witnessApi = {
     }
     fd.append('captured_at', new Date().toISOString())
     if (input.exif_time) fd.append('exif_time', input.exif_time)
+    if (input.sampleId) fd.append('sample_id', input.sampleId)
     return request('/api/witness/analyze', { method: 'POST', body: fd })
   },
   clarify(token: string, questionId: string, answer: 'yes' | 'no' | 'not_sure'): Promise<ClarifyResponse> {

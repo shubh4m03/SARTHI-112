@@ -2,7 +2,8 @@
 
 Offline (default): feeds each case's gold extraction through the real pipeline (grounding,
 registry matching, derive_status, risk_policy). Measures the deterministic layer.
-Live (--live): sends the raw text to Gemini on Vertex AI. Measures the whole system.
+Live (--live): sends the raw text to Gemini (Developer API, GEMINI_API_KEY), through the
+same fallback, cache and daily-cap guards as the service. Measures the whole system.
 
 Usage (from backend/):  python -m bench.run_benchmark [--live]
 """
@@ -10,16 +11,25 @@ Usage (from backend/):  python -m bench.run_benchmark [--live]
 import argparse
 import asyncio
 import json
+import os
 import statistics
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
-from app.domain.seed import seed_registry
-from app.gemini.client import LLM, GeminiClient
-from app.repo import MemoryRepo, now_utc
-from app.services.check import run_check
+# The benchmark never signs cards or serves the console: placeholders satisfy the fail-fast
+# settings. Real values in the environment win. A live run needs a real GEMINI_API_KEY.
+os.environ.setdefault("CARD_HMAC_KEY", "bench-only-card-hmac-key-not-a-secret-0000")
+os.environ.setdefault("CONSOLE_ADMIN_TOKEN", "bench-only-console-token")
+os.environ.setdefault("REPO_BACKEND", "memory")
+if "--live" not in sys.argv:
+    os.environ.setdefault("GEMINI_API_KEY", "bench-offline-no-key")
+
+from app.domain.seed import seed_registry  # noqa: E402
+from app.gemini.client import LLM, Answer, GeminiClient  # noqa: E402
+from app.repo import MemoryRepo, now_utc, set_repo  # noqa: E402
+from app.services.check import run_check  # noqa: E402
 
 CASES = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))["cases"]
 
@@ -45,13 +55,15 @@ class GoldLLM:
     def __init__(self, gold: dict[str, Any]) -> None:
         self.gold = gold
 
-    async def generate_json(self, **_: Any) -> str:
-        return gold_json(self.gold)
+    async def generate_json(self, **_: Any) -> Answer:
+        return Answer(gold_json(self.gold), "gold")
 
 
 async def run(live: bool) -> dict[str, Any]:
     repo = MemoryRepo()
     await seed_registry(repo, now_utc())
+    if live:
+        set_repo(repo)  # the daily-cap counter lives in the repo
     live_llm: LLM | None = GeminiClient() if live else None
     rows, latencies = [], []
     for case in CASES:
