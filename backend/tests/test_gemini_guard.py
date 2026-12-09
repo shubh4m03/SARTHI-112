@@ -399,7 +399,11 @@ def test_fixture_texts_match_frontend_samples():
     assert {i for i, _ in pairs} == {"check-flood", "check-dam", "check-rain"}
     for sample_id, text in pairs:
         assert samples[sample_id].text == text
-    report = re.search(r"SAMPLE_REPORT\s*=\s*'([^']*)'", witness_tsx.read_text(encoding="utf-8"))
+    # The sample may live in the page or (after the redesign) in its witness helpers module.
+    witness_helpers = FRONTEND.parent / "components" / "witness" / "helpers.ts"
+    sources = [witness_tsx] + ([witness_helpers] if witness_helpers.exists() else [])
+    witness_src = "\n".join(p.read_text(encoding="utf-8") for p in sources)
+    report = re.search(r"SAMPLE_REPORT\s*=\s*'([^']*)'", witness_src)
     assert report is not None
     assert samples["witness-1"].text == report.group(1)
 

@@ -207,6 +207,20 @@ cd frontend && npm ci && npm run dev    # proxies /api to :8080
 
 `GEMINI_API_KEY`, `CARD_HMAC_KEY` (32+ characters) and `CONSOLE_ADMIN_TOKEN` (16+ characters) are required: the server refuses to start without them. Generate the two random ones with `python -c "import secrets;print(secrets.token_urlsafe(48))"`. If Gemini fails or is busy, every analysis **fails closed**: you get a safe generic card, and Call 112 still works.
 
+| Variable | Required | Meaning |
+|---|---|---|
+| `GEMINI_API_KEY` | yes | Gemini Developer API key (free tier) |
+| `CARD_HMAC_KEY` | yes | 32+ characters; signs the Witness analysis token |
+| `CONSOLE_ADMIN_TOKEN` | yes | 16+ characters; bearer token for the simulated `/console` |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | no | Primary and fallback model names |
+| `GEMINI_DAILY_CALL_CAP`, `GEMINI_CLIENT_DAILY_CALLS`, `GEMINI_CALLS_PER_MINUTE` | no | AI quota and abuse limits |
+| `DEMO_FIXTURES` | no | `1` = sample buttons always use recorded answers |
+| `DB_PATH`, `REPO_BACKEND` | no | SQLite file path, or `memory` |
+| `ANDROID_APK_URL` | no | Optional; hidden until set. `https://` URL of the Android companion APK (max 500 characters). Set together with `ANDROID_APK_SHA256` |
+| `ANDROID_APK_SHA256` | no | Optional; hidden until set. SHA-256 of that APK (64 hex characters), shown next to the download link |
+
+Set the two `ANDROID_APK_*` variables together. They never stop the server: if only one is set, the URL is not `https://` or the hash is not 64 hex characters, startup logs one `android_apk_disabled` warning and the Mesh block stays hidden. When both are set, `GET /api/app-config` returns `{"android_apk": {"url", "sha256"}}` (otherwise `{"android_apk": null}`) and the "Mesh mode" download block appears on Home, `/offline` and card pages; the no-JS `offline.html` gets it rendered server-side in place of its `<!--MESH_BLOCK-->` marker.
+
 To check that both configured models answer (two real calls, never run in CI):
 
 ```bash

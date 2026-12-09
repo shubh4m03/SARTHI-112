@@ -12,14 +12,15 @@ import structlog
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
 from app.domain.seed import seed_registry
 from app.logs import configure_logging
+from app.mesh import MESH_MARKER, inject_mesh_block, warn_if_misconfigured
 from app.repo import get_repo, now_utc
-from app.routers import cards, check, console, health, witness
+from app.routers import app_config, cards, check, console, health, witness
 from app.security import SecurityHeadersMiddleware, limiter
 
 log = structlog.get_logger()
@@ -37,6 +38,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         daily_call_cap=settings.gemini_daily_call_cap,
         demo_fixtures=settings.demo_fixtures,
     )
+    warn_if_misconfigured(settings)  # a bad ANDROID_APK_* pair hides the Mesh block, nothing else
     repo = get_repo()
     log.info("repo_ready", backend=settings.repo_backend)
     try:
@@ -100,7 +102,14 @@ def create_app() -> FastAPI:
         log.error("unhandled_error", error_type=type(exc).__name__)
         return JSONResponse({"detail": "Something went wrong. Call 112 directly."}, status_code=500)
 
-    for router in (health.router, check.router, cards.router, console.router, witness.router):
+    for router in (
+        health.router,
+        app_config.router,
+        check.router,
+        cards.router,
+        console.router,
+        witness.router,
+    ):
         app.include_router(router, prefix="/api")
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE"])
@@ -140,6 +149,12 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         # /offline has its own static page so it works with JavaScript disabled.
         page = root / STATIC_PAGES.get(path.rstrip("/"), "index.html")
         if page.is_file():
+            if page.name == "offline.html":
+                html = page.read_text("utf-8")
+                if MESH_MARKER in html:
+                    # Server-rendered Mesh mode block (empty until the APK is configured).
+                    body = inject_mesh_block(html, get_settings())
+                    return HTMLResponse(body, headers={"Cache-Control": "no-cache"})
             return FileResponse(page, headers={"Cache-Control": "no-cache"})
         if index.is_file():
             return FileResponse(index, headers={"Cache-Control": "no-cache"})

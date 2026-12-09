@@ -42,6 +42,18 @@ class Settings(BaseSettings):
     card_ttl_hours: int = 24
     analysis_token_ttl_s: int = 1800
     seed_demo_data: bool = True
+    # Optional Android companion app (Mesh mode). Checked in app.mesh, never at startup: a bad
+    # value only hides the Mesh block (one warning), it never stops the site.
+    android_apk_url: str | None = None
+    android_apk_sha256: str | None = None
+
+    @field_validator("android_apk_url", "android_apk_sha256", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        # An empty placeholder copied from .env.example means "not configured".
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("gemini_api_key", "card_hmac_key", "console_admin_token")
     @classmethod
