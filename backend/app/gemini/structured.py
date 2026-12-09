@@ -19,6 +19,26 @@ from app.schemas import AiMeta
 log = structlog.get_logger()
 DEADLINE_S = 35.0  # whole step; the browser's analyze timeout (frontend queue.ts) is longer
 
+# Keywords that only bound values. Gemini 3.x rejects nested bounds with HTTP 400 ("too many
+# states for serving"), so they are not sent; Pydantic still enforces every one on the answer.
+_BOUND_KEYWORDS = frozenset(
+    {
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "minItems",
+        "maxItems",
+        "minLength",
+        "maxLength",
+        "pattern",
+        "format",
+        "title",
+        "default",
+    }
+)
+_NAME_MAPS = frozenset({"properties", "$defs"})  # keys here are field or type names, not keywords
+
 FIX_SCHEMA = (
     "Your previous answer did not match the required JSON schema. "
     "Answer again with JSON only, matching the schema exactly. Use null for unknown values."
@@ -43,6 +63,24 @@ def wrap_user_text(text: str) -> str:
     """User content goes inside delimiters, as data. Delimiter look-alikes are neutralised."""
     safe = text.replace("<user_report>", "").replace("</user_report>", "")
     return f"<user_report>\n{safe}\n</user_report>"
+
+
+def gemini_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """The model's JSON schema without value bounds, for Gemini's constrained decoding."""
+
+    def strip(node: Any, names: bool = False) -> Any:
+        if isinstance(node, dict):
+            return {
+                k: strip(v, names=not names and k in _NAME_MAPS)
+                for k, v in node.items()
+                if names or k not in _BOUND_KEYWORDS
+            }
+        if isinstance(node, list):
+            return [strip(v) for v in node]
+        return node
+
+    result: dict[str, Any] = strip(model.model_json_schema())
+    return result
 
 
 def _parse[T: BaseModel](model: type[T], raw: str) -> T | None:
@@ -71,7 +109,7 @@ async def structured[T: BaseModel](
 async def _structured[T: BaseModel](
     llm: LLM, *, task: str, system: str, parts: list[Any], model: type[T]
 ) -> Outcome[T]:
-    schema = model.model_json_schema()
+    schema = gemini_schema(model)
     attempt_parts = list(parts)
     for attempt in range(2):
         try:

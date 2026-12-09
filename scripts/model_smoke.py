@@ -1,13 +1,14 @@
 """Manual check that both configured Gemini models answer a structured request.
 
-Run from backend/ (never in CI: it spends real free-tier quota, two calls in total):
+Run from backend/ (never in CI: it spends real free-tier quota, six calls in total):
 
     .venv/Scripts/python ../scripts/model_smoke.py      # Windows
     .venv/bin/python ../scripts/model_smoke.py          # Linux / macOS
 
 GEMINI_API_KEY comes from the environment or backend/.env and is never printed. Model names
 come from app.config (GEMINI_MODEL and GEMINI_FALLBACK_MODEL, overridable by env), so they
-live in one place. Each model gets ONE call with the production settings: temperature 0.2,
+live in one place. Each model gets one toy call plus one call per production task schema
+(six calls in total) with the production settings: temperature 0.2,
 JSON mime type, a response schema and thinking off. The input sentence is SIMULATED.
 
 Output: one line per model, "<model> <latency_ms> PASS|FAIL <reason>".
@@ -30,6 +31,10 @@ from pydantic import SecretStr, ValidationError  # noqa: E402
 from pydantic_settings import BaseSettings, SettingsConfigDict  # noqa: E402
 
 from app.config import Settings  # noqa: E402
+from app.gemini import prompts  # noqa: E402
+from app.gemini.client import build_config  # noqa: E402
+from app.gemini.structured import gemini_schema, wrap_user_text  # noqa: E402
+from app.schemas import ClaimExtraction, ExtractionResult  # noqa: E402
 
 TIMEOUT_MS = 20_000
 SENTENCE = "SIMULATED: Sutlej ka paani badh raha hai, Ludhiana mein flood aa gaya."
@@ -102,6 +107,33 @@ def check(client: genai.Client, model: str) -> tuple[bool, int, str]:
     return True, ms, "structured JSON ok (hazard=FLOOD, place grounded)"
 
 
+# The production task schemas, as sent in production. A schema Gemini cannot serve (HTTP 400
+# "too many states") fails here instead of on the live Witness flow.
+WITNESS_TEXT = "SIMULATED: car hit a scooter near LPU main gate, rider bleeding, traffic moving."
+TASKS = (
+    ("extract_incident", prompts.EXTRACT_INCIDENT, ExtractionResult, WITNESS_TEXT),
+    ("extract_claims", prompts.EXTRACT_CLAIM, ClaimExtraction, SENTENCE),
+)
+
+
+def check_tasks(client: genai.Client, model: str) -> tuple[bool, int, str]:
+    total = 0
+    for task, system, schema_model, text in TASKS:
+        config = build_config(model, system, gemini_schema(schema_model))
+        start = time.perf_counter()
+        try:
+            resp = client.models.generate_content(
+                model=model, contents=[wrap_user_text(text)], config=config
+            )
+            schema_model.model_validate(json.loads(resp.text or ""))
+        except Exception as exc:  # report the kind of failure, never the request or the key
+            code = getattr(exc, "code", None)
+            return False, total, f"{task}: {type(exc).__name__} code={code}"
+        finally:
+            total += round((time.perf_counter() - start) * 1000)
+    return True, total, "production task schemas ok (" + ", ".join(t[0] for t in TASKS) + ")"
+
+
 def main() -> int:
     try:
         settings = SmokeSettings()  # values come from env / .env
@@ -110,9 +142,7 @@ def main() -> int:
         return 2
     client = genai.Client(
         api_key=settings.gemini_api_key.get_secret_value(),
-        http_options=types.HttpOptions(
-            timeout=TIMEOUT_MS, api_version=settings.gemini_api_version
-        ),
+        http_options=types.HttpOptions(timeout=TIMEOUT_MS, api_version=settings.gemini_api_version),
     )
     primary_ok = False
     for role, model in (
@@ -122,6 +152,9 @@ def main() -> int:
         ok, ms, reason = check(client, model)
         api = settings.gemini_api_version
         print(f"{model} api={api} {ms}ms {'PASS' if ok else 'FAIL'} {reason} [{role}]")
+        ok_tasks, ms, reason = check_tasks(client, model)
+        print(f"{model} api={api} {ms}ms {'PASS' if ok_tasks else 'FAIL'} {reason} [{role}]")
+        ok = ok and ok_tasks
         if role == "primary":
             primary_ok = ok
     return 0 if primary_ok else 1
