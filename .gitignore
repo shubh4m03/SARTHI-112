@@ -12,6 +12,6 @@ htmlcov/
 .env
 .env.*
 !.env.example
-demo/
+/demo/
 backend/static/
 *.log

@@ -1,6 +1,7 @@
 """App factory: middleware, API routers, static files with SPA fallback."""
 
 import asyncio
+import mimetypes
 import re
 import time
 import uuid
@@ -103,8 +104,16 @@ def create_app() -> FastAPI:
     return app
 
 
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("text/javascript", ".js")  # Windows registries can map .js to text/plain
+# The service worker and its loaders must be re-checked on every load, or a stale worker
+# keeps serving an old app (and old safety rules) long after a deploy.
+SERVICE_WORKER = re.compile(r"(sw|registerSW|workbox-[A-Za-z0-9_-]+)\.js")
+
+
 def _mount_spa(app: FastAPI, static_dir: Path) -> None:
-    """Serve the built React app. Hashed assets cache forever; index.html never caches."""
+    """Serve the built React app. Hashed assets cache forever; index.html and the service
+    worker never cache."""
     root = static_dir.resolve()
 
     @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
@@ -112,8 +121,12 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         index = root / "index.html"
         candidate = (root / path).resolve()
         if path and candidate.is_file() and candidate.is_relative_to(root):
-            immutable = path.startswith("assets/")
-            cache = "public, max-age=31536000, immutable" if immutable else "public, max-age=3600"
+            if SERVICE_WORKER.fullmatch(path):
+                cache = "no-cache"
+            elif path.startswith("assets/"):
+                cache = "public, max-age=31536000, immutable"
+            else:
+                cache = "public, max-age=3600"
             return FileResponse(candidate, headers={"Cache-Control": cache})
         if index.is_file():
             return FileResponse(index, headers={"Cache-Control": "no-cache"})

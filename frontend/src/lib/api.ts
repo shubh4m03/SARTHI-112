@@ -2,6 +2,21 @@
 // Server error text is never shown to users: callers get a generic error code.
 
 export type Status = 'VERIFIED' | 'CORROBORATED' | 'USER_CONFIRMED' | 'UNCONFIRMED' | 'CONFLICT' | 'MISSING'
+/** Client-only overlay: the last known status can't be re-checked because we are offline. Never sent by the server. */
+export type ClientStatus = Status | 'UNVERIFIABLE_OFFLINE'
+export type Hazard =
+  | 'FLOOD'
+  | 'HEAVY_RAIN'
+  | 'DAM_RELEASE'
+  | 'CYCLONE'
+  | 'EARTHQUAKE'
+  | 'FIRE'
+  | 'HEATWAVE'
+  | 'LANDSLIDE'
+  | 'CHEMICAL'
+  | 'EPIDEMIC'
+  | 'OTHER'
+  | 'UNKNOWN'
 export type Verdict =
   | 'OFFICIAL_ACTIVE'
   | 'OFFICIAL_UPDATED'
@@ -87,6 +102,8 @@ export interface ClaimExtraction {
   claimed_source: Grounded<string>
   claimed_instruction: Grounded<string>
   claimed_time: Grounded<string>
+  /** RELAXING = the forward says a restriction is over ("lockdown lifted"). */
+  direction: Grounded<'PROTECTIVE' | 'RELAXING' | 'UNKNOWN'>
   forward_pressure: boolean
   language: string
   suspicious_instructions_detected: boolean
@@ -146,8 +163,13 @@ export function checkMessage(input: CheckInput): Promise<CheckResponse> {
   return request<CheckResponse>('/api/check', jsonInit(input))
 }
 
+// Headers added by the service worker (vite.config.ts) to the cached copy of GET /api/cards/{id}.
+export const FROM_CACHE_HEADER = 'x-from-cache'
+export const FETCHED_AT_HEADER = 'x-fetched-at'
+
 export type CardFetch =
-  | { status: 'ok'; card: CardView; etag: string | null }
+  /** fromCache: served by the service worker while offline; fetchedAt: when that copy left the server (ms). */
+  | { status: 'ok'; card: CardView; etag: string | null; fromCache: boolean; fetchedAt: number | null }
   | { status: 'not-modified' }
   | { status: 'not-found' }
 
@@ -164,7 +186,15 @@ export async function fetchCard(id: string, etag?: string | null): Promise<CardF
   if (res.status === 304) return { status: 'not-modified' }
   if (res.status === 404) return { status: 'not-found' }
   if (!res.ok) throw new ApiError(codeFor(res.status))
-  return { status: 'ok', card: (await res.json()) as CardView, etag: res.headers.get('ETag') }
+  const fromCache = res.headers.get(FROM_CACHE_HEADER) === '1'
+  const fetchedAt = Number(res.headers.get(FETCHED_AT_HEADER))
+  return {
+    status: 'ok',
+    card: (await res.json()) as CardView,
+    etag: res.headers.get('ETag'),
+    fromCache,
+    fetchedAt: fromCache && Number.isFinite(fetchedAt) && fetchedAt > 0 ? fetchedAt : null,
+  }
 }
 
 export interface ConsoleUpdateBody {

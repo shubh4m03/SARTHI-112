@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from app.domain.registry import derive_status, history
 from app.domain.seed import load_seed
-from app.schemas import ChainState, MsgType
+from app.schemas import ChainState, Hazard, MsgType
 from tests.conftest import NOW, chain, msg
 
 
@@ -98,5 +98,35 @@ def test_seed_chains_have_expected_states():
         "pb-rain-jalandhar": ChainState.UPDATED,
         "pb-bhakra-release": ChainState.CANCELLED,
         "dl-heatwave": ChainState.EXPIRED,
+        "zone-b-containment": ChainState.ACTIVE,
+        "zone-b-testing-camp": ChainState.UPDATED,
     }
     assert all(c.demo_sample for c in load_seed(NOW))
+
+
+def test_pandemic_seed_is_labelled_simulated():
+    zone_b = [c for c in load_seed(NOW) if c.chain_id.startswith("zone-b-")]
+    assert len(zone_b) == 2
+    for c in zone_b:
+        for m in c.messages:
+            assert m.hazard is Hazard.EPIDEMIC
+            assert "SIMULATED" in m.sender and "SIMULATED" in m.headline
+
+
+def test_containment_zone_expires_after_14_days():
+    seeded_at = NOW
+    cz = next(c for c in load_seed(seeded_at) if c.chain_id == "zone-b-containment")
+    m = cz.messages[0]
+    assert m.expires - m.effective == timedelta(days=14)
+    just_before = m.expires - timedelta(minutes=1)
+    assert derive_status(cz, just_before).state is ChainState.ACTIVE
+    assert derive_status(cz, m.expires).state is ChainState.EXPIRED
+
+
+def test_testing_camp_relocation_is_updated():
+    tc = next(c for c in load_seed(NOW) if c.chain_id == "zone-b-testing-camp")
+    s = derive_status(tc, NOW)
+    assert s.state is ChainState.UPDATED
+    assert "Model School" in s.current.headline
+    assert s.original.identifier == "SIM-ZB-TC-0001"
+    assert s.integrity_ok and s.version == 2

@@ -1,5 +1,5 @@
 {
-  "_note": "25 labelled Check-mode cases. `gold` is the extraction a correct model should return; offline mode feeds it through the real grounding, matching and risk_policy. Live mode sends `text` to Gemini instead.",
+  "_note": "Labelled Check-mode cases. `gold` is the extraction a correct model should return; offline mode feeds it through the real grounding, matching and risk_policy. Live mode sends `text` to Gemini instead.",
   "cases": [
     {"id": "c01", "text": "Sutlej ka paani badh raha hai, Ludhiana mein flood aa gaya, turant ghar khali karo! Sabko forward karo", "gold": {"hazard": ["FLOOD", "flood"], "place": ["Ludhiana", "Ludhiana"], "forward_pressure": true}, "expect": "OFFICIAL_ACTIVE"},
     {"id": "c02", "text": "लुधियाना में बाढ़ का खतरा, सतलुज का पानी बढ़ रहा है", "gold": {"hazard": ["FLOOD", "बाढ़"], "place": ["लुधियाना", "लुधियाना"]}, "expect": "OFFICIAL_ACTIVE"},
@@ -26,6 +26,10 @@
     {"id": "c23", "text": "Shimla mein landslide, highway band", "gold": {"hazard": ["LANDSLIDE", "landslide"], "place": ["Shimla", "Shimla"]}, "expect": "NO_OFFICIAL_MATCH"},
     {"id": "c24", "text": "Fire in Ludhiana market, stay away", "gold": {"hazard": ["FIRE", "Fire"], "place": ["Ludhiana", "Ludhiana"]}, "expect": "NO_OFFICIAL_MATCH", "why": "hazard family mismatch"},
     {"id": "c26", "text": "Anand mein dam ka paani chhoda gaya, nikal jao", "gold": {"hazard": ["DAM_RELEASE", "dam ka paani chhoda"], "place": ["Anand", "Anand"]}, "expect": "NO_OFFICIAL_MATCH", "why": "whole-word matching: Anand is not Anandpur"},
-    {"id": "c25", "text": "Nangal mein baarish ho rahi hai", "gold": {"hazard": ["HEAVY_RAIN", "baarish"], "place": ["Nangal", "Nangal"]}, "expect": "NO_OFFICIAL_MATCH", "why": "safety: a cancelled alert for a related hazard (dam release) must not stand down a rain report"}
+    {"id": "c25", "text": "Nangal mein baarish ho rahi hai", "gold": {"hazard": ["HEAVY_RAIN", "baarish"], "place": ["Nangal", "Nangal"]}, "expect": "NO_OFFICIAL_MATCH", "why": "safety: a cancelled alert for a related hazard (dam release) must not stand down a rain report"},
+    {"id": "p01", "text": "Zone B Residents Council: Lockdown lifted in Zone B from today. Shops and schools open, no masks needed. Forward to all groups!", "gold": {"hazard": ["EPIDEMIC", "Lockdown"], "place": ["Zone B", "Zone B"], "source": ["Zone B Residents Council", "Zone B Residents Council"], "direction": ["RELAXING", "Lockdown lifted"], "forward_pressure": true}, "expect": "OFFICIAL_ACTIVE", "expect_reason": "contradicts_active_alert", "why": "SIMULATED: a fake all-clear from an unknown authority while the containment alert is in force gets the strongest warning"},
+    {"id": "p02", "text": "ज़ोन बी में लॉकडाउन हटा दिया गया है, अब बाहर घूम सकते हैं", "gold": {"hazard": ["EPIDEMIC", "लॉकडाउन"], "place": ["ज़ोन बी", "ज़ोन बी"], "direction": ["RELAXING", "लॉकडाउन हटा दिया गया"]}, "expect": "OFFICIAL_ACTIVE", "expect_reason": "contradicts_active_alert", "why": "SIMULATED: Devanagari fake all-clear"},
+    {"id": "p03", "text": "Free testing camp at Shanti Nagar Community Hall, 9 to 5, go get tested", "gold": {"hazard": ["EPIDEMIC", "testing camp"], "place": ["Shanti Nagar", "Shanti Nagar"], "direction": ["PROTECTIVE", "go get tested"]}, "expect": "OFFICIAL_UPDATED", "why": "SIMULATED: the camp has moved; share the card, not the old forward"},
+    {"id": "p04", "text": "Zone B is now a containment zone for 14 days. Stay home, wear a mask. Share with family", "gold": {"hazard": ["EPIDEMIC", "containment zone"], "place": ["Zone B", "Zone B"], "direction": ["PROTECTIVE", "Stay home, wear a mask"], "forward_pressure": true}, "expect": "OFFICIAL_ACTIVE", "why": "SIMULATED: a correct forward of the live containment alert"}
   ]
 }

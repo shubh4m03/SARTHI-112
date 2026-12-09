@@ -16,6 +16,7 @@ VERDICT_FOR_STATE = {
 }
 
 URGENT_SEVERITIES = {Severity.EXTREME, Severity.SEVERE}
+LIVE_VERDICTS = {Verdict.OFFICIAL_ACTIVE, Verdict.OFFICIAL_UPDATED, Verdict.OFFICIAL_UPCOMING}
 
 
 def risk_policy(
@@ -24,9 +25,11 @@ def risk_policy(
     *,
     forward_pressure: bool = False,
     suspicious: bool = False,
+    contradicts_official: bool = False,
 ) -> RiskDecision:
+    """`contradicts_official`: the forward says a live official alert is lifted or over."""
     reasons: list[str] = []
-    if verdict in (Verdict.OFFICIAL_ACTIVE, Verdict.OFFICIAL_UPDATED, Verdict.OFFICIAL_UPCOMING):
+    if verdict in LIVE_VERDICTS:
         action = Action.FOLLOW_OFFICIAL
         tone = "urgent" if severity in URGENT_SEVERITIES else "caution"
         reasons.append(verdict.value.lower())
@@ -43,6 +46,12 @@ def risk_policy(
     else:  # CANNOT_CHECK: fail closed
         action, tone, forward_ok = Action.CALL_112_IF_DANGER, "caution", False
         reasons.append("cannot_check")
+
+    if contradicts_official and verdict in LIVE_VERDICTS:
+        # The alert is real and still in force; the forward tells people to drop their guard.
+        # That is the most dangerous kind of rumour: strongest warning.
+        action, tone, forward_ok = Action.DO_NOT_FORWARD, "urgent", False
+        reasons.append("contradicts_active_alert")
 
     if forward_pressure:
         reasons.append("forward_pressure")

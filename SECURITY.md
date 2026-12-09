@@ -23,6 +23,9 @@ Open a private security advisory on the GitHub repository. Do not open a public 
 | Data leakage | Transcripts or coordinates in logs | Uploads are processed in memory and multipart spooling is pinned to memory, so they are never written to disk or storage. Logs are structlog JSON with route, status, latency, model and token counts only, never text, images, coordinates or prompts. Clients get generic errors; details go only to logs. | `main.py`, `gemini/client.py`, `logs.py` |
 | XSS / clickjacking | Injected script in a card | Strict CSP (`script-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`). React escapes all text. No `dangerouslySetInnerHTML`. | `security.py` |
 | Secret exposure | Keys in the repo or browser | No secrets in the repo. `.env` is gitignored, and `.env.example` holds placeholders only. The Gemini API key lives only in Secret Manager (`gemini-api-key`) and reaches the container as an env var through `--set-secrets`; it is never in code, commits or the frontend. No Maps key is deployed. CI runs gitleaks, and a test greps tracked files for key patterns. | `config.py`, `.github/workflows/ci.yml`, `tests/test_invariants.py` |
+| Fake all-clear | "Lockdown lifted in Zone B, forward to all" from an unknown sender while the containment alert is in force | Gemini only extracts whether the forward relaxes or reinforces a restriction, with a verbatim quote. The flag counts only if the quote is grounded in the message and the matched chain is live. The rules then return DO_NOT_FORWARD with an urgent tone and the `contradicts_active_alert` reason first, while the verdict stays the chain's own. The check is recomputed on every read, so the warning goes away if the authority cancels the alert. | `domain/risk_policy.py`, `services/check.py`, `domain/cards.py` |
+| Stale status shown as current | A phone offline for hours still shows "active" for a cancelled alert | Offline, a saved card is greyed and labelled "Can't re-check offline" with its last-verified time. Cards are cached with NetworkFirst, so a fresh server answer always wins when there is a connection, and a 404 (revoked or expired card) deletes the cached and saved copies. | `frontend/vite.config.ts`, `frontend/src/lib/useLiveCard.ts`, `frontend/src/lib/savedCards.ts` |
+| Leaking emergency contacts | Contact names or numbers sent to the server or written to logs | Contacts are stored only in this browser's `localStorage` (`sarthi.contacts`). No code path sends them to the server: SMS links are opened by the phone's own SMS app. A test spies on `fetch` and `console` while using every control on `/offline` and the notify flow, and finds no contact data in any request or log. | `frontend/src/lib/contacts.ts`, `frontend/src/test/offline.test.tsx` |
 | Supply chain | Vulnerable dependency | All Python dependencies are pinned and npm uses a lockfile. Dependabot covers pip, npm and Actions. CI runs `pip-audit` and `npm audit`. | `requirements.txt`, `.github/dependabot.yml` |
 
 ## Headers (every response, API and static)
@@ -30,6 +33,24 @@ Open a private security advisory on the GitHub repository. Do not open a public 
 `Content-Security-Policy` (above), `Strict-Transport-Security: max-age=63072000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)`, `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY`. Tested in `tests/test_app.py`.
 
 `style-src 'unsafe-inline'` is kept because React sets inline `style` attributes for SVG overlays. No inline scripts are allowed.
+
+The CSP also ends with `worker-src 'self'; manifest-src 'self'`, so only the app's own service worker and web app manifest can load. The service worker is registered by an external `/registerSW.js` file rather than an inline script, so `script-src 'self'` stays strict; a test checks that the built `index.html` has no inline script.
+
+## Service worker and offline caching
+
+The service worker precaches the app shell: HTML, hashed JS and CSS, fonts and icons. For the API it caches exactly one thing:
+
+- **Only `GET /api/cards/{id}`** on the same origin is cached. No other `/api` route is ever cached: not checks, Witness analysis, transcription, sharing or the console.
+- **NetworkFirst, not stale-while-revalidate.** The network is always tried first, with a 4 s timeout. The cached copy is used only when the network fails, and it is marked with an `x-from-cache` header so the page shows it as "Can't re-check offline". Stale-while-revalidate would show a status one poll out of date even when online, which would break the 10 s revocation guarantee.
+- Only 200 responses are stored (at most 20 cards, for 24 h). A 404 deletes the cached copy.
+- `/sw.js`, `/registerSW.js` and `/workbox-*.js` at the root are served with `Cache-Control: no-cache`, so a fixed service worker reaches phones on their next visit. Hashed files under `/assets/` keep the long immutable cache. The manifest is served as `application/manifest+json`.
+
+## Data kept on the phone
+
+- **Emergency contacts**: up to five, in `localStorage` under `sarthi.contacts`. Never sent to the server and never logged. Every read and write is wrapped so a blocked or full storage cannot break the page.
+- **Saved cards**: up to ten verified card views, in `localStorage` under `sarthi.savedCards`. These are the same fields anyone with the share link can see. Expired cards are never shown.
+- **Queued reports**: kept in IndexedDB (`sarthi-queue`) on the device until they are sent, then deleted. The user can delete a draft at any time. Images of 1 MB or more are not queued.
+- **GPS** is read only when the user presses a button, and is kept in memory, not stored.
 
 ## Cloud least privilege
 
@@ -46,5 +67,6 @@ No service-account key files are created. The container runs as a non-root user 
 
 - The app never claims to dispatch help. It prepares a handoff and opens `tel:112`.
 - `call_112` is typed `Literal["tel:112"]` on every decision and card model, so no code path can produce a response that hides it. Tests assert this.
-- First aid comes from a curated static library (`data/firstaid.json`). Gemini never writes medical advice.
+- First aid comes from a curated static library (`data/firstaid.json`). Gemini never writes medical advice. The offline page imports the same file at build time, so there is one source for both.
+- The offline Witness fallback guesses the type of emergency from keywords only. It is labelled "Not verified" and shows no badges, priority or operator script.
 - The bundled alert registry is a **demo sample**, and the UI says so on every card. It is not live NDMA data.

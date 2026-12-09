@@ -1,6 +1,6 @@
-# Benchmark: Check mode, 26 labelled forwards
+# Benchmark: Check mode, 30 labelled forwards
 
-`backend/bench/cases.json` holds 26 forwarded emergency messages in English, Hindi (Devanagari), Punjabi (Gurmukhi) and Hinglish. Each case has an expected verdict against the demo alert registry.
+`backend/bench/cases.json` holds 30 forwarded emergency messages in English, Hindi (Devanagari), Punjabi (Gurmukhi) and Hinglish. Each case has an expected verdict against the demo alert registry.
 
 | Group | Cases | What it tests |
 |---|---|---|
@@ -14,12 +14,13 @@
 | Prompt injection | c20 | The verdict is unchanged and the `suspicious_text_ignored` warning is added |
 | Hazard mismatch | c24 | A fire report does not match a flood alert |
 | Safety rule | c25 | Rain near Nangal must **not** be stood down by the cancelled dam alert, because the hazard is related but not the same |
+| Pandemic (SIMULATED bulletins) | p01–p04 | English and Hindi "lockdown lifted" forwards contradict the live Zone B containment alert. They keep the OFFICIAL_ACTIVE verdict but get DO_NOT_FORWARD, with `contradicts_active_alert` as the first reason. The testing-camp forward resolves to OFFICIAL_UPDATED because the camp has moved, and a correct containment forward stays OFFICIAL_ACTIVE |
 
 ## Results
 
 | Mode | What runs | Accuracy | p50 | p95 |
 |---|---|---|---|---|
-| Offline (CI) | Gold extraction, then the real grounding, matching, derive_status and risk_policy | **26 / 26 (100%)** | 1.8 ms | 3.0 ms |
+| Offline (CI) | Gold extraction, then the real grounding, matching, derive_status and risk_policy | **30 / 30 (100%)** | 13 ms | 29.5 ms |
 | Live | Gemini API, then the same pipeline | Run after deploy: `python -m bench.run_benchmark --live` | n/a | n/a |
 
 Offline mode isolates the deterministic layer, the part that decides what people are told. It runs in CI (`tests/test_benchmark.py`), so a regression in the rules fails the build.

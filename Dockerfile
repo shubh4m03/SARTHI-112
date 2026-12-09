@@ -4,6 +4,8 @@ WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# First aid is curated in one place; the frontend imports it from ../../../backend/app/data.
+COPY backend/app/data/firstaid.json /backend/app/data/firstaid.json
 RUN npm run build
 
 # Stage 2: FastAPI runtime with ffmpeg for audio transcoding.

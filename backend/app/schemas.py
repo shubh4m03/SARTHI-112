@@ -60,7 +60,16 @@ class Hazard(StrEnum):
     HEATWAVE = "HEATWAVE"
     LANDSLIDE = "LANDSLIDE"
     CHEMICAL = "CHEMICAL"
+    EPIDEMIC = "EPIDEMIC"  # disease outbreak: containment zone, lockdown, testing camp
     OTHER = "OTHER"
+    UNKNOWN = "UNKNOWN"
+
+
+class ClaimDirection(StrEnum):
+    """Which way a forward pushes people: take precautions, or relax them."""
+
+    PROTECTIVE = "PROTECTIVE"  # warn, restrict, evacuate, stay home, avoid
+    RELAXING = "RELAXING"  # lifted, cancelled, all clear, safe now, back to normal
     UNKNOWN = "UNKNOWN"
 
 
@@ -87,6 +96,12 @@ class GroundedIncidentType(BaseModel):
 
 class GroundedHazard(BaseModel):
     value: Hazard | None = None
+    quote: str | None = None
+    confidence: float = Field(default=0.0, ge=0, le=1)
+
+
+class GroundedDirection(BaseModel):
+    value: ClaimDirection | None = ClaimDirection.UNKNOWN  # null is read as UNKNOWN
     quote: str | None = None
     confidence: float = Field(default=0.0, ge=0, le=1)
 
@@ -121,6 +136,7 @@ class ClaimExtraction(BaseModel):
     claimed_source: GroundedStr = GroundedStr()
     claimed_instruction: GroundedStr = GroundedStr()
     claimed_time: GroundedStr = GroundedStr()
+    direction: GroundedDirection = GroundedDirection()
     forward_pressure: bool = False  # "forward to everyone", "share before it is deleted"
     language: str = "und"
     suspicious_instructions_detected: bool = False

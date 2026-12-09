@@ -40,6 +40,65 @@ def test_suspicious_blocks_forwarding_even_if_official():
     assert "suspicious_text_ignored" in d.reasons
 
 
+LIVE = [Verdict.OFFICIAL_ACTIVE, Verdict.OFFICIAL_UPDATED, Verdict.OFFICIAL_UPCOMING]
+
+
+@pytest.mark.parametrize("verdict", LIVE)
+@pytest.mark.parametrize("severity", [Severity.MINOR, Severity.SEVERE, None])
+def test_contradicting_a_live_alert_is_the_strongest_warning(verdict, severity):
+    d = risk_policy(verdict, severity, contradicts_official=True)
+    assert (d.action, d.tone, d.share_ok) == (Action.DO_NOT_FORWARD, "urgent", False)
+    assert d.reasons.index("contradicts_active_alert") < d.reasons.index("call_112_if_danger")
+    assert d.reasons[-1] == "call_112_if_danger"
+    assert d.call_112 == "tel:112"
+
+
+@pytest.mark.parametrize("verdict", [v for v in Verdict if v not in LIVE])
+def test_contradiction_flag_ignored_when_alert_not_live(verdict):
+    assert risk_policy(verdict, Severity.SEVERE, contradicts_official=True) == risk_policy(
+        verdict, Severity.SEVERE
+    )
+
+
+def _policy_before_contradiction(verdict, severity, forward_pressure, suspicious):
+    """Frozen copy of risk_policy before `contradicts_official` existed: the oracle."""
+    reasons = []
+    if verdict in LIVE:
+        action = Action.FOLLOW_OFFICIAL
+        tone = "urgent" if severity in (Severity.EXTREME, Severity.SEVERE) else "caution"
+        reasons.append(verdict.value.lower())
+        ok = verdict is Verdict.OFFICIAL_ACTIVE
+        if not ok:
+            reasons.append("share_card_not_forward")
+    elif verdict in (Verdict.OFFICIAL_CANCELLED, Verdict.OFFICIAL_EXPIRED):
+        action, tone, ok = Action.STAND_DOWN, "calm", False
+        reasons += [verdict.value.lower(), "share_card_not_forward"]
+    elif verdict is Verdict.NO_OFFICIAL_MATCH:
+        action, tone, ok = Action.DO_NOT_FORWARD, "caution", False
+        reasons.append("no_official_match")
+    else:
+        action, tone, ok = Action.CALL_112_IF_DANGER, "caution", False
+        reasons.append("cannot_check")
+    if forward_pressure:
+        reasons.append("forward_pressure")
+    if suspicious:
+        reasons.append("suspicious_text_ignored")
+        ok = False
+    reasons.append("call_112_if_danger")
+    return (action, tone, ok, reasons)
+
+
+@pytest.mark.parametrize("verdict", list(Verdict))
+@pytest.mark.parametrize("severity", [*Severity, None])
+@pytest.mark.parametrize("fp", [False, True])
+@pytest.mark.parametrize("sus", [False, True])
+def test_old_inputs_unchanged_by_new_flag(verdict, severity, fp, sus):
+    d = risk_policy(verdict, severity, forward_pressure=fp, suspicious=sus)
+    assert (d.action, d.tone, d.share_ok, d.reasons) == _policy_before_contradiction(
+        verdict, severity, fp, sus
+    )
+
+
 def test_forward_pressure_reason():
     assert (
         "forward_pressure" in risk_policy(Verdict.NO_OFFICIAL_MATCH, forward_pressure=True).reasons
@@ -145,3 +204,20 @@ def test_live_chain_beats_cancelled_one():
         [dam, active], Hazard.DAM_RELEASE, "Nangal", GeoPoint(lat=31.25, lng=76.45), NOW
     )
     assert m and m.chain.chain_id == "new-dam" and m.live
+
+
+def test_zone_b_whole_word_and_scripts():
+    kws = ["Zone B", "ज़ोन बी", "ਜ਼ੋਨ ਬੀ"]
+    assert place_matches("Zone B", kws) == "Zone B"
+    assert place_matches("ज़ोन बी में", kws) is not None
+    assert place_matches("Zone A", kws) is None
+    assert place_matches("Zone Bravo", kws) is None
+
+
+def test_lockdown_forward_matches_containment_not_testing_camp():
+    m = match_chain(CHAINS, Hazard.EPIDEMIC, "Zone B", None, NOW)
+    assert m and m.chain.chain_id == "zone-b-containment" and m.live
+    camp = match_chain(CHAINS, Hazard.EPIDEMIC, "Shanti Nagar", None, NOW)
+    assert camp and camp.chain.chain_id == "zone-b-testing-camp"
+    # Epidemic is not in a flood/fire family: no cross-hazard match.
+    assert match_chain(CHAINS, Hazard.FLOOD, "Zone B", None, NOW) is None

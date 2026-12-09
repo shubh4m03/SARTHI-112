@@ -105,7 +105,7 @@ def test_revocation_changes_shared_card(client, repo):
 
 def test_reset_restores_demo(client, repo):
     client.post("/api/console/chains/pb-flood-ludhiana/cancel", headers=CONSOLE, json={})
-    assert client.post("/api/console/reset", headers=CONSOLE).json() == {"chains": 4}
+    assert client.post("/api/console/reset", headers=CONSOLE).json() == {"chains": 6}
     states = {
         c["chain_id"]: c["state"] for c in client.get("/api/console/chains", headers=CONSOLE).json()
     }

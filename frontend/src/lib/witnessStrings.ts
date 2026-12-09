@@ -129,6 +129,18 @@ const en = {
   cond_MOVING_TRAFFIC: 'Moving traffic',
   cond_CROWD: 'Crowd',
   cond_OTHER: 'Other',
+  offlineTitle: 'Offline basic guidance. Not verified.',
+  offlineExplain: 'We could not reach the SARTHI-112 server. This guidance was picked on your phone from your own words only. Nothing was checked.',
+  offlineGuess: 'From your words, this may be',
+  saveDraft: 'Save and send when back online',
+  draftSaved: 'Saved on this phone. It will be sent when you are back online.',
+  draftSaveFailed: 'Could not save on this phone. If anyone is in danger, call 112 now.',
+  backToReport: 'Back to my report',
+  queueHeading: 'Waiting to send',
+  queueHelp: 'Saved on this phone only. Sent in order when you are back online.',
+  deleteDraft: 'Delete draft',
+  capturedAt: 'Captured at',
+  analyzedAt: 'Analyzed at',
 }
 
 type Key = keyof typeof en
@@ -260,6 +272,18 @@ const hi: Record<Key, string> = {
   cond_MOVING_TRAFFIC: 'चलता ट्रैफ़िक',
   cond_CROWD: 'भीड़',
   cond_OTHER: 'अन्य',
+  offlineTitle: 'ऑफ़लाइन बुनियादी मार्गदर्शन। जाँचा नहीं गया।',
+  offlineExplain: 'हम SARTHI-112 सर्वर तक नहीं पहुँच पाए। यह मार्गदर्शन आपके फ़ोन पर केवल आपके शब्दों से चुना गया है। कुछ भी जाँचा नहीं गया।',
+  offlineGuess: 'आपके शब्दों से यह हो सकता है',
+  saveDraft: 'सेव करें और ऑनलाइन होने पर भेजें',
+  draftSaved: 'इस फ़ोन पर सेव हो गया। ऑनलाइन होने पर भेजा जाएगा।',
+  draftSaveFailed: 'इस फ़ोन पर सेव नहीं हो सका। अगर कोई ख़तरे में है, तो अभी 112 पर कॉल करें।',
+  backToReport: 'मेरी रिपोर्ट पर वापस जाएँ',
+  queueHeading: 'भेजे जाने का इंतज़ार',
+  queueHelp: 'केवल इस फ़ोन पर सेव। ऑनलाइन होने पर क्रम से भेजी जाएँगी।',
+  deleteDraft: 'ड्राफ़्ट हटाएँ',
+  capturedAt: 'दर्ज करने का समय',
+  analyzedAt: 'जाँच का समय',
 }
 
 const pa: Record<Key, string> = {
@@ -389,6 +413,18 @@ const pa: Record<Key, string> = {
   cond_MOVING_TRAFFIC: 'ਚੱਲਦਾ ਟ੍ਰੈਫ਼ਿਕ',
   cond_CROWD: 'ਭੀੜ',
   cond_OTHER: 'ਹੋਰ',
+  offlineTitle: 'ਆਫ਼ਲਾਈਨ ਮੁੱਢਲੀ ਸੇਧ। ਜਾਂਚੀ ਨਹੀਂ ਗਈ।',
+  offlineExplain: 'ਅਸੀਂ SARTHI-112 ਸਰਵਰ ਤੱਕ ਨਹੀਂ ਪਹੁੰਚ ਸਕੇ। ਇਹ ਸੇਧ ਤੁਹਾਡੇ ਫ਼ੋਨ ਤੇ ਸਿਰਫ਼ ਤੁਹਾਡੇ ਸ਼ਬਦਾਂ ਤੋਂ ਚੁਣੀ ਗਈ ਹੈ। ਕੁਝ ਵੀ ਜਾਂਚਿਆ ਨਹੀਂ ਗਿਆ।',
+  offlineGuess: 'ਤੁਹਾਡੇ ਸ਼ਬਦਾਂ ਤੋਂ ਇਹ ਹੋ ਸਕਦਾ ਹੈ',
+  saveDraft: 'ਸੇਵ ਕਰੋ ਅਤੇ ਆਨਲਾਈਨ ਹੋਣ ਤੇ ਭੇਜੋ',
+  draftSaved: 'ਇਸ ਫ਼ੋਨ ਤੇ ਸੇਵ ਹੋ ਗਿਆ। ਆਨਲਾਈਨ ਹੋਣ ਤੇ ਭੇਜਿਆ ਜਾਵੇਗਾ।',
+  draftSaveFailed: 'ਇਸ ਫ਼ੋਨ ਤੇ ਸੇਵ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਜੇ ਕੋਈ ਖ਼ਤਰੇ ਵਿੱਚ ਹੈ, ਤਾਂ ਹੁਣੇ 112 ਤੇ ਕਾਲ ਕਰੋ।',
+  backToReport: 'ਮੇਰੀ ਰਿਪੋਰਟ ਤੇ ਵਾਪਸ ਜਾਓ',
+  queueHeading: 'ਭੇਜੇ ਜਾਣ ਦੀ ਉਡੀਕ',
+  queueHelp: 'ਸਿਰਫ਼ ਇਸ ਫ਼ੋਨ ਤੇ ਸੇਵ। ਆਨਲਾਈਨ ਹੋਣ ਤੇ ਕ੍ਰਮ ਵਿੱਚ ਭੇਜੀਆਂ ਜਾਣਗੀਆਂ।',
+  deleteDraft: 'ਡਰਾਫ਼ਟ ਹਟਾਓ',
+  capturedAt: 'ਦਰਜ ਕਰਨ ਦਾ ਸਮਾਂ',
+  analyzedAt: 'ਜਾਂਚ ਦਾ ਸਮਾਂ',
 }
 
 const TABLE: Record<Lang, Record<Key, string>> = { en, hi, pa }

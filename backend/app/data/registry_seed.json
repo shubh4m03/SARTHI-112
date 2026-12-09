@@ -1,5 +1,5 @@
 {
-  "_note": "DEMO SAMPLE. Modelled on the CAP 1.2 fields that NDMA SACHET publishes. Not live official alerts. Times are hours relative to server start.",
+  "_note": "DEMO SAMPLE. Zone B chains are SIMULATED pandemic bulletins for the demo. Modelled on the CAP 1.2 fields that NDMA SACHET publishes. Not live official alerts. Times are hours relative to server start.",
   "chains": [
     {
       "chain_id": "pb-flood-ludhiana",
@@ -96,6 +96,55 @@
           "area_keywords": ["Delhi", "दिल्ली", "ਦਿੱਲੀ", "New Delhi"],
           "lat": 28.61, "lng": 77.21, "radius_km": 40,
           "effective_h": -50, "expires_h": -2
+        }
+      ]
+    },
+    {
+      "chain_id": "zone-b-containment",
+      "messages": [
+        {
+          "identifier": "SIM-ZB-CZ-0001",
+          "sender": "Zone B District Administration (SIMULATED demo)",
+          "sent_h": -6, "msg_type": "Alert", "references": null,
+          "hazard": "EPIDEMIC", "event": "Containment zone", "severity": "Severe",
+          "headline": "SIMULATED: Zone B is a containment zone for 14 days",
+          "description": "SIMULATED DEMO. Cases of an infectious illness are rising in Zone B. Zone B is a containment zone for 14 days from today.",
+          "instruction": "Stay inside Zone B unless you need medical care. Wear a mask outside your home. Use the testing camp if you have fever or breathing trouble. Call 112 in an emergency.",
+          "area_desc": "Zone B (simulated demo area)",
+          "area_keywords": ["Zone B", "ज़ोन बी", "जोन बी", "ਜ਼ੋਨ ਬੀ", "ਜੋਨ ਬੀ"],
+          "lat": 30.741, "lng": 76.779, "radius_km": 3,
+          "effective_h": -6, "expires_h": 330
+        }
+      ]
+    },
+    {
+      "chain_id": "zone-b-testing-camp",
+      "messages": [
+        {
+          "identifier": "SIM-ZB-TC-0001",
+          "sender": "Zone B District Health Office (SIMULATED demo)",
+          "sent_h": -30, "msg_type": "Alert", "references": null,
+          "hazard": "EPIDEMIC", "event": "Testing camp", "severity": "Minor",
+          "headline": "SIMULATED: free testing camp at Shanti Nagar Community Hall, Zone B",
+          "description": "SIMULATED DEMO. Free testing for fever and breathing trouble, 9 am to 5 pm daily.",
+          "instruction": "Go to Shanti Nagar Community Hall if you have symptoms. Wear a mask. Keep distance in the queue.",
+          "area_desc": "Shanti Nagar Community Hall, Zone B (simulated demo area)",
+          "area_keywords": ["Shanti Nagar", "शांति नगर", "ਸ਼ਾਂਤੀ ਨਗਰ"],
+          "lat": 30.741, "lng": 76.779, "radius_km": 3,
+          "effective_h": -30, "expires_h": 138
+        },
+        {
+          "identifier": "SIM-ZB-TC-0002",
+          "sender": "Zone B District Health Office (SIMULATED demo)",
+          "sent_h": -3, "msg_type": "Update", "references": "SIM-ZB-TC-0001",
+          "hazard": "EPIDEMIC", "event": "Testing camp", "severity": "Minor",
+          "headline": "SIMULATED: testing camp moved to Model School, Zone B",
+          "description": "SIMULATED DEMO. The testing camp has moved from Shanti Nagar Community Hall to Model School. Timings are unchanged: 9 am to 5 pm daily.",
+          "instruction": "Go to Model School, not Shanti Nagar Community Hall. Wear a mask. Keep distance in the queue.",
+          "area_desc": "Model School, Zone B (simulated demo area)",
+          "area_keywords": ["Model School", "मॉडल स्कूल", "ਮਾਡਲ ਸਕੂਲ", "Shanti Nagar", "शांति नगर", "ਸ਼ਾਂਤੀ ਨਗਰ"],
+          "lat": 30.741, "lng": 76.779, "radius_km": 3,
+          "effective_h": -3, "expires_h": 141
         }
       ]
     }

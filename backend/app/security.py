@@ -32,7 +32,7 @@ CSP = (
     "default-src 'self'; img-src 'self' blob: data:; connect-src 'self'; "
     "media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; "
     "font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
-    "frame-ancestors 'none'"
+    "frame-ancestors 'none'; worker-src 'self'; manifest-src 'self'"
 )
 SECURITY_HEADERS = {
     "Content-Security-Policy": CSP,

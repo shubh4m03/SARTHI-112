@@ -7,6 +7,7 @@ import Home from '@/pages/Home'
 
 const CardPage = lazy(() => import('@/pages/CardPage'))
 const Console = lazy(() => import('@/pages/Console'))
+const Offline = lazy(() => import('@/pages/Offline'))
 const Witness = lazy(() => import('@/pages/Witness'))
 
 const Loading = () => <output>Loading…</output>
@@ -31,6 +32,14 @@ const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<Loading />}>
             <Witness />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'offline',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <Offline />
           </Suspense>
         ),
       },

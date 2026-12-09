@@ -1,13 +1,18 @@
-import { Camera, Copy, Link2, MapPin, Mic, QrCode, Square } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Camera, Copy, Link2, MapPin, Mic, QrCode, Square, Trash2 } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { EvidencePanel } from '@/components/EvidencePanel'
 import { FieldRows, FirstAidCard, PriorityChip, ScriptPanel, Warnings } from '@/components/Incident'
 import { Call112 } from '@/components/Layout'
 import { StepList, VoiceBars } from '@/components/Motion'
+import { NotifyContacts } from '@/components/NotifyContacts'
 import { Button } from '@/components/ui/button'
 import { ApiError, witnessApi, type AnalyzeResponse, type IncidentCard, type VerificationCheck } from '@/lib/api'
+import { classifyIncident } from '@/lib/classify'
+import { firstAidFor } from '@/lib/firstaid'
 import { compressImage, readCaptureTime } from '@/lib/image'
+import { addDraft, analyzeReport, deleteDraft, flushQueue, isUnreachable, listDrafts, type Draft, type Sent } from '@/lib/queue'
+import type { SmsSummary } from '@/lib/sms'
 import { cn } from '@/lib/utils'
 import { useW, type WKey } from '@/lib/witnessStrings'
 
@@ -19,7 +24,7 @@ export const SAMPLE_REPORT =
   'Truck hit a bike near LPU main gate, do log ghayal hain, ek aadmi road pe pada hai, khoon nikal raha hai, gaadiyan abhi bhi chal rahi hain'
 
 type Gps = { lat: number; lng: number; accuracy_m: number }
-type Step = 'report' | 'analyzing' | 'result'
+type Step = 'report' | 'analyzing' | 'result' | 'offline'
 
 function errorKey(e: unknown): WKey {
   if (e instanceof ApiError && e.code === 'rate-limited') return 'errRate'
@@ -33,6 +38,19 @@ export function formatElapsed(ms: number): string {
   const ss = String(s % 60).padStart(2, '0')
   return `${mm}:${ss}`
 }
+
+/** Local clock time as HH:MM. */
+export function formatClock(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** First `n` characters (code points, so Devanagari/Gurmukhi are not cut mid-character). */
+function clip(text: string, n: number): string {
+  const chars = Array.from(text.replace(/\s+/g, ' ').trim())
+  return chars.length > n ? `${chars.slice(0, n).join('')}…` : chars.join('')
+}
+
+const toDraftGps = (g: Gps | null) => (g ? { lat: g.lat, lng: g.lng, accuracy: g.accuracy_m } : null)
 
 /** Golden-hour timer: calm count since the report, no flashing, not announced every second. */
 function GoldenTimer({ startedAt }: { startedAt: number }) {
@@ -241,6 +259,7 @@ function Result({
   photoUrl,
   startedAt,
   speakForMe,
+  times,
   onUpdate,
   onReset,
 }: {
@@ -249,6 +268,8 @@ function Result({
   photoUrl: string | null
   startedAt: number
   speakForMe: boolean
+  /** A queued draft sent later: show when it was captured and when it was analyzed. */
+  times?: { capturedAt: string; analyzedAt: Date }
   onUpdate: (card: IncidentCard, token: string) => void
   onReset: () => void
 }) {
@@ -309,6 +330,11 @@ function Result({
             <PriorityChip priority={card.priority} />
           </div>
           <GoldenTimer startedAt={startedAt} />
+          {times && (
+            <p data-testid="draft-times">
+              {w('capturedAt')} {formatClock(new Date(times.capturedAt))} · {w('analyzedAt')} {formatClock(times.analyzedAt)}
+            </p>
+          )}
         </header>
         <Warnings codes={card.warnings} />
         {closedNote && <output className="block">{w('questionClosed')}</output>}
@@ -351,8 +377,89 @@ function Result({
   )
 }
 
+/**
+ * Shown when the server cannot be reached. Everything here comes from the user's own words and
+ * the curated first-aid library on the phone: no verification, no operator script, no AI claims.
+ */
+function OfflineResult({
+  text,
+  type,
+  gps,
+  at,
+  draftNote,
+  onSave,
+  onBack,
+  onReset,
+}: {
+  text: string
+  type: string
+  gps: Gps | null
+  at: Date
+  draftNote: WKey | null
+  onSave: () => void
+  onBack: () => void
+  onReset: () => void
+}) {
+  const { w, wk, lang } = useW()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => headingRef.current?.focus(), [])
+  const label = wk(`type_${type}`, type)
+  const aid = firstAidFor(type, lang)
+  const summary: SmsSummary = {
+    type: label,
+    condition: clip(text, 80),
+    gps: gps ? { lat: gps.lat, lng: gps.lng, accuracy: gps.accuracy_m } : null,
+    time: at,
+  }
+  const saved = draftNote === 'draftSaved'
+  return (
+    <div className="grid gap-6 py-4">
+      <section aria-labelledby="offline-h" className="grid gap-3 rounded-xl border-2 border-st-unconfirmed bg-surface p-4">
+        <h1 id="offline-h" ref={headingRef} tabIndex={-1} className="font-serif text-3xl font-semibold outline-none">
+          {w('offlineTitle')}
+        </h1>
+        <p>{w('offlineExplain')}</p>
+        <p className="text-lg">
+          <span className="font-semibold">{w('offlineGuess')}: </span>
+          <span data-testid="offline-type">{label}</span>
+        </p>
+      </section>
+      <Call112 className="min-h-20 w-full text-2xl" />
+      <NotifyContacts summary={summary} />
+      {aid && (
+        <section aria-labelledby="offline-aid-h" className="grid gap-2 rounded-xl border border-line bg-surface p-4">
+          <h2 id="offline-aid-h" className="font-serif text-xl font-semibold">
+            {w('firstAid')}
+          </h2>
+          <ol className="list-decimal grid gap-1 pl-6 text-lg" lang={lang} data-testid="offline-first-aid">
+            {aid.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <p className="text-sm text-ink-soft" lang={lang}>
+            {aid.attribution}
+          </p>
+        </section>
+      )}
+      <div className="grid gap-2">
+        {!saved && (
+          <Button variant="outline" onClick={onSave} className="justify-self-start">
+            {w('saveDraft')}
+          </Button>
+        )}
+        <output className="block" aria-live="polite">
+          {draftNote ? w(draftNote) : ''}
+        </output>
+        <Button variant="ghost" onClick={saved ? onReset : onBack} className="justify-self-start underline">
+          {saved ? w('newReport') : w('backToReport')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export default function Witness() {
-  const { w } = useW()
+  const { w, lang } = useW()
   const [step, setStep] = useState<Step>('report')
   const [text, setText] = useState('')
   const [voiceNote, setVoiceNote] = useState<WKey | null>(null)
@@ -365,6 +472,11 @@ export default function Witness() {
   const [progress, setProgress] = useState(0)
   const [result, setResult] = useState<AnalyzeResponse | null>(null)
   const [startedAt, setStartedAt] = useState(0)
+  const [offline, setOffline] = useState<{ type: string; at: Date } | null>(null)
+  const [draftNote, setDraftNote] = useState<WKey | null>(null)
+  const [drafts, setDrafts] = useState<Draft[]>([])
+  const [sent, setSent] = useState<Sent<AnalyzeResponse>[]>([])
+  const flushing = useRef(false)
   const errorRef = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (error && step === 'report') errorRef.current?.focus()
@@ -401,6 +513,34 @@ export default function Witness() {
     if (photo) URL.revokeObjectURL(photo.url)
   }, [photo])
 
+  const refreshDrafts = useCallback(async () => {
+    try {
+      setDrafts(await listDrafts())
+    } catch {
+      setDrafts([])
+    }
+  }, [])
+
+  // Queued drafts are sent oldest first when the page opens and whenever the phone comes back online.
+  useEffect(() => {
+    async function flush() {
+      if (flushing.current || navigator.onLine === false) return
+      flushing.current = true
+      try {
+        const done = await flushQueue(analyzeReport)
+        if (done.length) setSent((s) => [...s, ...done])
+      } catch {
+        // Storage unavailable: drafts stay where they are.
+      } finally {
+        flushing.current = false
+      }
+      await refreshDrafts()
+    }
+    void refreshDrafts().then(() => flush())
+    window.addEventListener('online', flush)
+    return () => window.removeEventListener('online', flush)
+  }, [refreshDrafts])
+
   async function onPhoto(file: File | undefined) {
     if (!file) return
     const exif = await readCaptureTime(file) // before compression: the canvas drops metadata
@@ -430,29 +570,91 @@ export default function Witness() {
     const clean = text.trim()
     if (!clean) return setError('needText')
     setError(null)
+    setDraftNote(null)
     setStartedAt((s) => s || Date.now())
+    const goOffline = () => {
+      setOffline({ type: classifyIncident(clean), at: new Date() })
+      setStep('offline')
+    }
+    if (navigator.onLine === false) return goOffline()
     setStep('analyzing')
     try {
-      const r = await witnessApi.analyze({
+      const r = await analyzeReport({
         text: clean,
         image: photo?.blob ?? null,
-        exif_time: photo?.exif ?? null,
-        ...(gps ?? {}),
+        exifTime: photo?.exif ?? null,
+        gps: toDraftGps(gps),
+        capturedAt: new Date().toISOString(),
       })
       setResult(r)
       setStep('result')
     } catch (err) {
+      if (isUnreachable(err)) return goOffline()
       setError(errorKey(err))
       setStep('report')
     }
   }
 
+  async function saveDraft() {
+    try {
+      await addDraft(
+        { text: text.trim(), gps: toDraftGps(gps), image: photo?.blob ?? null, exifTime: photo?.exif ?? null, lang },
+        new Date(startedAt || Date.now()),
+      )
+      setDraftNote('draftSaved')
+    } catch {
+      setDraftNote('draftSaveFailed')
+    }
+    await refreshDrafts()
+  }
+
+  async function removeDraft(id: string) {
+    await deleteDraft(id).catch(() => undefined)
+    await refreshDrafts()
+  }
+
   function reset() {
     setResult(null)
+    setOffline(null)
+    setDraftNote(null)
     setText('')
     setPhoto(null)
     setStartedAt(0)
     setStep('report')
+  }
+
+  const next = sent[0]
+  if (next && step !== 'analyzing' && step !== 'result') {
+    return (
+      <Result
+        key={next.draft.id}
+        data={next.result}
+        transcript={next.draft.text}
+        photoUrl={null}
+        startedAt={Date.parse(next.draft.capturedAt)}
+        speakForMe={speakForMe}
+        times={{ capturedAt: next.draft.capturedAt, analyzedAt: next.analyzedAt }}
+        onUpdate={(card, token) =>
+          setSent((list) => list.map((x, i) => (i === 0 ? { ...x, result: { ...x.result, card, analysis_token: token } } : x)))
+        }
+        onReset={() => setSent((list) => list.slice(1))}
+      />
+    )
+  }
+
+  if (step === 'offline' && offline) {
+    return (
+      <OfflineResult
+        text={text}
+        type={offline.type}
+        gps={gps}
+        at={offline.at}
+        draftNote={draftNote}
+        onSave={() => void saveDraft()}
+        onBack={() => setStep('report')}
+        onReset={reset}
+      />
+    )
   }
 
   if (step === 'result' && result) {
@@ -490,6 +692,28 @@ export default function Witness() {
         </h1>
         <p className="text-lg text-ink-soft">{w('intro')}</p>
       </div>
+
+      {drafts.length > 0 && (
+        <section aria-labelledby="queue-h" className="grid gap-2 rounded-xl border border-line bg-surface p-4">
+          <h2 id="queue-h" className="font-serif text-xl font-semibold">
+            {w('queueHeading')}
+          </h2>
+          <p className="text-sm text-ink-soft">{w('queueHelp')}</p>
+          <ul className="grid gap-2" data-testid="draft-list">
+            {drafts.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-2">
+                <span id={`draft-${d.id}`} className="min-w-0 flex-1 break-words">
+                  {w('capturedAt')} {formatClock(new Date(d.capturedAt))}: {clip(d.text, 80)}
+                </span>
+                <Button variant="ghost" aria-describedby={`draft-${d.id}`} onClick={() => void removeDraft(d.id)}>
+                  <Trash2 aria-hidden="true" className="size-5" />
+                  {w('deleteDraft')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {error && (
         <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-xl border-2 border-st-conflict bg-surface p-3 font-semibold text-st-conflict">

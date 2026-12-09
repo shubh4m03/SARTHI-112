@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime
 
 from app.domain.registry import derive_status, history
-from app.domain.risk_policy import VERDICT_FOR_STATE, risk_policy
+from app.domain.risk_policy import LIVE_VERDICTS, VERDICT_FOR_STATE, risk_policy
 from app.schemas import (
     AlertChain,
     CardView,
@@ -14,7 +14,11 @@ from app.schemas import (
     OfficialView,
     StoredCard,
     Verdict,
+    VerificationCheck,
 )
+
+CONTRADICTS_REASON = "No official message lifts this. The official alert is still in force."
+NO_LONGER_REASON = "The official alert has changed since. Follow the official status below."
 
 
 def new_card_id() -> tuple[str, str]:
@@ -80,18 +84,30 @@ def build_view(
     else:
         verdict = VERDICT_FOR_STATE[status.state]
     warnings = list(snap.warnings)
+    # A "lifted / all clear" forward contradicts the alert only while the alert is live.
+    contradicts = verdict in LIVE_VERDICTS and any(
+        f.field == "direction" for f in snap.claim_fields
+    )
     view.verdict = verdict
     view.risk = risk_policy(
         verdict,
         status.current.severity if status else None,
         forward_pressure="forward_pressure" in warnings,
         suspicious="suspicious_text_ignored" in warnings,
+        contradicts_official=contradicts,
     )
     view.official = official_view(chain, status, now) if chain is not None and status else None
-    view.claim_fields = snap.claim_fields
+    view.claim_fields = [_direction_now(f, contradicts) for f in snap.claim_fields]
     view.match_reasons = snap.match_reasons if status else []
     view.warnings = warnings
     return view
+
+
+def _direction_now(field: VerificationCheck, contradicts: bool) -> VerificationCheck:
+    """The stored contradiction reason is only true while the alert is live."""
+    if field.field != "direction" or contradicts:
+        return field
+    return field.model_copy(update={"reason": NO_LONGER_REASON})
 
 
 def etag_for(view: CardView) -> str:

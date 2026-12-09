@@ -1,19 +1,21 @@
 import { Ban, CalendarClock, Clock, RefreshCw, SearchX, ShieldCheck, TriangleAlert, type LucideIcon } from 'lucide-react'
-import type { Status, Verdict } from '@/lib/api'
+import type { ClientStatus, Verdict } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 // Status is always shown as symbol + text + colour, never colour alone.
-const STATUS_STYLE: Record<Status, { symbol: string; cls: string }> = {
+const STATUS_STYLE: Record<ClientStatus, { symbol: string; cls: string }> = {
   VERIFIED: { symbol: '✓', cls: 'text-st-verified border-st-verified' },
   CORROBORATED: { symbol: '◎', cls: 'text-st-corroborated border-st-corroborated' },
   USER_CONFIRMED: { symbol: '👤', cls: 'text-st-user border-st-user' },
   UNCONFIRMED: { symbol: '?', cls: 'text-st-unconfirmed border-st-unconfirmed' },
   CONFLICT: { symbol: '⚠', cls: 'text-st-conflict border-st-conflict' },
   MISSING: { symbol: '—', cls: 'text-st-missing border-st-missing' },
+  // Client-side overlay while offline: ink on surface, so it reads at full contrast over a greyed status.
+  UNVERIFIABLE_OFFLINE: { symbol: '⊘', cls: 'text-ink border-ink border-dashed' },
 }
 
-export function StatusBadge({ status }: { status: Status }) {
+export function StatusBadge({ status }: { status: ClientStatus }) {
   const { tk } = useI18n()
   const s = STATUS_STYLE[status]
   return (

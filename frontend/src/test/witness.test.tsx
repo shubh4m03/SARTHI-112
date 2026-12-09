@@ -176,7 +176,8 @@ describe('Witness report screen', () => {
   })
 
   it('error state is generic and keeps Call 112', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"detail":"stack trace"}', { status: 500 })))
+    // 4xx keeps this message; network errors and 5xx show offline guidance (witnessOffline.test.tsx).
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"detail":"stack trace"}', { status: 429 })))
     const user = userEvent.setup()
     renderPage(<Witness />, '/witness', '/witness')
     await user.click(screen.getByRole('button', { name: 'Try a sample report' }))

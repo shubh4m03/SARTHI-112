@@ -1,7 +1,8 @@
-import { Moon, Phone, Sun, Type } from 'lucide-react'
+import { Moon, Phone, Sun, Type, WifiOff } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { LANGS, useI18n, type Lang } from '@/lib/i18n'
+import { OFFLINE_LINK_LABEL } from '@/lib/offlineStrings'
 
 /** The Call 112 action. Never disabled, never animated, never hidden. */
 export function Call112({ className = '' }: { className?: string }) {
@@ -78,6 +79,13 @@ export function Shell({ children }: { children: ReactNode }) {
           >
             {dark ? <Sun aria-hidden="true" className="size-5" /> : <Moon aria-hidden="true" className="size-5" />}
           </button>
+          <Link
+            to="/offline"
+            className="inline-flex min-h-12 items-center gap-1 rounded-lg px-2 text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            <WifiOff aria-hidden="true" className="size-4" />
+            {OFFLINE_LINK_LABEL[lang]}
+          </Link>
           <Call112 />
         </div>
       </header>

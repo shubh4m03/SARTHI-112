@@ -14,7 +14,11 @@ def test_security_headers_on_api_and_static(client):
         r = client.get(path)
         for name in SECURITY_HEADERS:
             assert name in r.headers, (path, name)
-        assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+        csp = r.headers["content-security-policy"]
+        assert "frame-ancestors 'none'" in csp
+        # PWA: the service worker and manifest load from our own origin only.
+        assert "worker-src 'self'" in csp
+        assert "manifest-src 'self'" in csp
 
 
 def test_spa_fallback_and_cache_headers(client):
@@ -107,3 +111,23 @@ def test_http_client_logs_silenced():
     import logging
 
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+def test_service_worker_never_immutable_and_manifest_mimetype(client):
+    from app.config import get_settings
+
+    static = get_settings().static_dir
+    for name in ("sw.js", "registerSW.js", "workbox-1a2b3c4d.js"):
+        (static / name).write_text("self.x = 1")
+    (static / "manifest.webmanifest").write_text('{"name": "SARTHI-112"}')
+    for name in ("sw.js", "registerSW.js", "workbox-1a2b3c4d.js"):
+        r = client.get(f"/{name}")
+        assert r.status_code == 200, name
+        assert r.headers["cache-control"] == "no-cache", name
+        assert "javascript" in r.headers["content-type"], name
+    m = client.get("/manifest.webmanifest")
+    assert m.headers["content-type"].startswith("application/manifest+json")
+    assert "immutable" not in m.headers["cache-control"]
+    # A nested look-alike is not the root service worker: normal caching rules apply.
+    (static / "assets" / "sw.js").write_text("x")
+    assert "immutable" in client.get("/assets/sw.js").headers["cache-control"]

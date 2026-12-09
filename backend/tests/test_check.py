@@ -156,3 +156,89 @@ def test_rate_limit(client, llm):
     assert codes[:10] == [200] * 10
     assert codes[10] == 429
     assert "112" in post(client, FLOOD_MSG).json()["detail"]
+
+
+LOCKDOWN_MSG = (
+    "Zone B Residents Council: Lockdown lifted in Zone B from today. "
+    "Shops and schools open, no masks needed. Forward to all groups!"
+)
+
+
+def lockdown_claim(**extra):
+    fields = {
+        "claimed_source": gv("Zone B Residents Council", "Zone B Residents Council"),
+        "direction": gv("RELAXING", "Lockdown lifted"),
+        **extra,
+    }
+    return claim(hazard="EPIDEMIC", hazard_q="Lockdown", place="Zone B", place_q="Zone B", **fields)
+
+
+def test_fake_lockdown_lifted_gets_strongest_warning(client, llm):
+    llm.scripts["extract_claims"] = [lockdown_claim()]
+    card = post(client, LOCKDOWN_MSG).json()["card"]
+    # The official alert is real: the verdict is the chain's. The forward's claim is not.
+    assert card["verdict"] == "OFFICIAL_ACTIVE"
+    assert card["official"]["chain_id"] == "zone-b-containment"
+    f = fields(card)
+    assert f["direction"]["status"] == "UNCONFIRMED"
+    assert f["direction"]["claim"] == "Lockdown lifted"
+    assert f["direction"]["reason"] == (
+        "No official message lifts this. The official alert is still in force."
+    )
+    # Unknown authority: never verified against the official sender.
+    assert f["claimed_source"]["status"] == "UNCONFIRMED"
+    assert "SIMULATED" in f["claimed_source"]["reason"]
+    risk = card["risk"]
+    assert risk["action"] == "DO_NOT_FORWARD"
+    assert risk["tone"] == "urgent"
+    assert risk["share_ok"] is False
+    reasons = risk["reasons"]
+    assert reasons.index("contradicts_active_alert") < reasons.index("call_112_if_danger")
+    assert risk["call_112"] == "tel:112" and card["call_112"] == "tel:112"
+
+
+def test_ungrounded_relaxing_direction_is_ignored(client, llm):
+    """Gemini says RELAXING but the quote is not in the text: no contradiction is claimed."""
+    llm.scripts["extract_claims"] = [lockdown_claim(direction=gv("RELAXING", "all clear now"))]
+    card = post(client, "Zone B lockdown news, forward karo").json()["card"]
+    assert "direction" not in fields(card)
+    assert "contradicts_active_alert" not in card["risk"]["reasons"]
+
+
+def test_protective_forward_of_live_alert_is_not_flagged(client, llm):
+    llm.scripts["extract_claims"] = [lockdown_claim(direction=gv("PROTECTIVE", "Stay home"))]
+    card = post(client, "Zone B containment zone. Stay home. Lockdown in force").json()["card"]
+    assert card["verdict"] == "OFFICIAL_ACTIVE"
+    assert card["risk"]["action"] == "FOLLOW_OFFICIAL"
+    assert "contradicts_active_alert" not in card["risk"]["reasons"]
+
+
+def test_null_direction_reads_as_unknown(client, llm):
+    llm.scripts["extract_claims"] = [lockdown_claim(direction={"value": None, "quote": None})]
+    r = post(client, LOCKDOWN_MSG)
+    assert r.json()["extraction"]["direction"]["value"] is None
+    assert r.json()["card"]["risk"]["action"] == "FOLLOW_OFFICIAL"
+
+
+def test_contradiction_rederived_after_official_cancel(client, llm):
+    llm.scripts["extract_claims"] = [lockdown_claim()]
+    card_id = post(client, LOCKDOWN_MSG).json()["card"]["id"]
+    client.post("/api/console/chains/zone-b-containment/cancel", headers=CONSOLE, json={})
+    after = client.get(f"/api/cards/{card_id}").json()
+    assert after["verdict"] == "OFFICIAL_CANCELLED"
+    assert "contradicts_active_alert" not in after["risk"]["reasons"]
+    assert "still in force" not in fields(after)["direction"]["reason"]
+
+
+def test_testing_camp_forward_is_updated(client, llm):
+    llm.scripts["extract_claims"] = [
+        claim(
+            hazard="EPIDEMIC", hazard_q="testing camp", place="Shanti Nagar", place_q="Shanti Nagar"
+        )
+    ]
+    card = post(client, "Free testing camp at Shanti Nagar Community Hall, go get tested").json()[
+        "card"
+    ]
+    assert card["verdict"] == "OFFICIAL_UPDATED"
+    assert "Model School" in card["official"]["headline"]
+    assert "share_card_not_forward" in card["risk"]["reasons"]

@@ -10,7 +10,7 @@ from datetime import timedelta
 from rapidfuzz import fuzz
 
 from app.config import get_settings
-from app.domain.cards import build_view, new_card_id
+from app.domain.cards import CONTRADICTS_REASON, build_view, new_card_id
 from app.domain.matching import Match, match_chain
 from app.gemini.client import LLM
 from app.gemini.tasks import extract_claims
@@ -18,6 +18,7 @@ from app.repo import Repo, now_utc
 from app.schemas import (
     CardView,
     CheckSnapshot,
+    ClaimDirection,
     ClaimExtraction,
     GeoPoint,
     Hazard,
@@ -37,6 +38,7 @@ class Grounded:
     hazard: Hazard | None
     place: str | None
     source: str | None
+    relaxing: str | None = None  # grounded quote when the forward says "lifted / all clear"
 
 
 def ground_claims(ex: ClaimExtraction, text: str) -> tuple[dict[str, VerificationCheck], Grounded]:
@@ -70,7 +72,13 @@ def ground_claims(ex: ClaimExtraction, text: str) -> tuple[dict[str, Verificatio
             )
             kept[name] = str(value)
     hazard = Hazard(kept["hazard"]) if kept["hazard"] else None
-    return checks, Grounded(hazard=hazard, place=kept["place"], source=kept["claimed_source"])
+    d = ex.direction
+    relaxing = (
+        d.quote if d.value is ClaimDirection.RELAXING and is_grounded(d.quote, text) else None
+    )
+    return checks, Grounded(
+        hazard=hazard, place=kept["place"], source=kept["claimed_source"], relaxing=relaxing
+    )
 
 
 def apply_match(
@@ -116,6 +124,16 @@ def apply_match(
             checks["claimed_source"].reason = "The official alert came from this source."
         else:
             checks["claimed_source"].reason = f"The official alert came from {official.sender}."
+    if g.relaxing and match.live:
+        # The official alert is real and in force; the forward says it is over. Never verified.
+        checks["direction"] = VerificationCheck(
+            field="direction",
+            claim=g.relaxing,
+            status=Status.UNCONFIRMED,
+            sources=["text", "registry"],
+            reason=CONTRADICTS_REASON,
+            evidence={"quote": g.relaxing, "grounded": True, "direction": "RELAXING"},
+        )
     if checks["claimed_instruction"].status is Status.UNCONFIRMED:
         checks[
             "claimed_instruction"

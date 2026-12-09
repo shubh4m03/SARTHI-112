@@ -1,4 +1,4 @@
-import { Copy, QrCode, Share2 } from 'lucide-react'
+import { Copy, QrCode, Share2, TriangleAlert, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { EvidenceGraph } from '@/components/EvidenceGraph'
@@ -6,7 +6,7 @@ import { WitnessCardSection } from '@/components/Incident'
 import { Seal, StatusBadge, VerdictStamp } from '@/components/Status'
 import { Button } from '@/components/ui/button'
 import type { CardView, OfficialView } from '@/lib/api'
-import { useI18n } from '@/lib/i18n'
+import { useI18n, type Lang } from '@/lib/i18n'
 import { useLiveCard } from '@/lib/useLiveCard'
 import { useReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -18,6 +18,36 @@ function useDate() {
   const fmt = new Intl.DateTimeFormat(`${lang}-IN`, { dateStyle: 'medium', timeStyle: 'short' })
   return (iso: string) => fmt.format(new Date(iso))
 }
+
+/** "HH:MM" today; date and time when the last check was on another day (cards live 24 h). */
+export function formatVerified(ms: number, lang: Lang): string {
+  const d = new Date(ms)
+  const today = d.toDateString() === new Date().toDateString()
+  const opts: Intl.DateTimeFormatOptions = today
+    ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+    : { dateStyle: 'medium', timeStyle: 'short' }
+  return new Intl.DateTimeFormat(`${lang}-IN`, opts).format(d)
+}
+
+/** Offline notice. A polite live region that is always mounted, so it speaks once per transition. */
+function OfflineNotice({ offline, verifiedAt }: { offline: boolean; verifiedAt: number | null }) {
+  const { t, lang } = useI18n()
+  return (
+    <output aria-live="polite" data-testid="offline-region" className="block">
+      {offline && (
+        <span
+          data-testid="offline-notice"
+          className="flex items-center gap-2 rounded-xl border-2 border-dashed border-ink bg-surface p-3 font-semibold text-ink"
+        >
+          <WifiOff aria-hidden="true" className="size-5 shrink-0" />
+          {verifiedAt === null ? t('offlineNoticeUnknown') : t('offlineNotice').replace('{time}', formatVerified(verifiedAt, lang))}
+        </span>
+      )}
+    </output>
+  )
+}
+
+const CONTRADICTS = 'contradicts_active_alert'
 
 function MatchReason({ code }: { code: string }) {
   const { tk } = useI18n()
@@ -185,7 +215,16 @@ function Share({ card }: { card: CardView }) {
   )
 }
 
-export function CardBody({ card, changedAt }: { card: CardView; changedAt: number | null }) {
+export function CardBody({
+  card,
+  changedAt,
+  offline = false,
+}: {
+  card: CardView
+  changedAt: number | null
+  /** The status can't be re-checked: it is shown greyed, under a "Can't re-check offline" badge. */
+  offline?: boolean
+}) {
   const { t, tk } = useI18n()
   const cancelled = card.verdict === 'OFFICIAL_CANCELLED'
   const reduced = useReducedMotion()
@@ -193,6 +232,9 @@ export function CardBody({ card, changedAt }: { card: CardView; changedAt: numbe
   // (250 ms, once per authority version). Only the stamp moves; Call 112 never animates.
   const slam = changedAt !== null && !reduced
   const stampKey = `${card.verdict}-${card.official?.version ?? 0}`
+  // Greyed with a filter, not opacity: grayscale keeps luminance, so text contrast stays >= 4.5:1.
+  const stale = offline && 'grayscale'
+  const contradicts = card.risk?.reasons.includes(CONTRADICTS) ?? false
   return (
     <article className="certificate relative grid gap-6 overflow-hidden rounded-[var(--radius-card)] p-5 sm:p-8">
       {cancelled && (
@@ -226,19 +268,47 @@ export function CardBody({ card, changedAt }: { card: CardView; changedAt: numbe
       )}
 
       {card.verdict && (
-        <VerdictStamp key={stampKey} verdict={card.verdict} className={cn('justify-self-start', slam && 'stamp-slam')} />
+        <div className="flex flex-wrap items-center gap-3">
+          <VerdictStamp key={stampKey} verdict={card.verdict} className={cn(slam && 'stamp-slam', stale)} />
+          {offline && <StatusBadge status="UNVERIFIABLE_OFFLINE" />}
+        </div>
+      )}
+      {!card.verdict && offline && (
+        <div className="justify-self-start">
+          <StatusBadge status="UNVERIFIABLE_OFFLINE" />
+        </div>
       )}
 
       {card.risk && (
-        <section aria-labelledby="todo-h" className="grid gap-2 rounded-xl border-2 border-ink bg-surface p-4">
+        <section
+          aria-labelledby="todo-h"
+          data-tone={card.risk.tone}
+          className={cn(
+            'grid gap-2 rounded-xl border-2 bg-surface p-4',
+            card.risk.tone === 'urgent' ? 'border-st-conflict' : 'border-ink',
+            stale,
+          )}
+        >
           <h2 id="todo-h" className="font-serif text-xl font-semibold">
             {t('whatToDo')}
           </h2>
+          {contradicts && (
+            // The forward claims a live alert is over: the one thing to read first.
+            <p
+              data-testid="contradiction"
+              className="flex items-start gap-2 rounded-lg border-2 border-st-conflict bg-surface p-3 text-lg font-bold text-st-conflict"
+            >
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
+              {tk(`reason_${CONTRADICTS}`)}
+            </p>
+          )}
           <p className="text-lg font-semibold">{tk(`action_${card.risk.action}`)}</p>
           <ul className="list-disc pl-6">
-            {card.risk.reasons.map((r) => (
-              <li key={r}>{tk(`reason_${r}`, r)}</li>
-            ))}
+            {card.risk.reasons
+              .filter((r) => r !== CONTRADICTS)
+              .map((r) => (
+                <li key={r}>{tk(`reason_${r}`, r)}</li>
+              ))}
           </ul>
         </section>
       )}
@@ -263,13 +333,17 @@ export function CardBody({ card, changedAt }: { card: CardView; changedAt: numbe
           <h2 id="claims-h" className="font-serif text-lg font-semibold">
             {t('claimsTitle')}
           </h2>
-          <ul className="grid gap-2">
+          <ul className={cn('grid gap-2', stale)}>
             {card.claim_fields.map((f) => (
               <li key={f.field} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface p-3">
                 <span lang="en" className="font-semibold">
                   {f.field}
                 </span>
-                <span lang="en">{f.claim}</span>
+                {f.field === 'hazard' && tk(`hazard_${f.claim}`) ? (
+                  <span>{tk(`hazard_${f.claim}`)}</span>
+                ) : (
+                  <span lang="en">{f.claim}</span>
+                )}
                 <StatusBadge status={f.status} />
                 <span lang="en" className="w-full text-sm text-ink-soft">
                   {f.reason}
@@ -296,6 +370,8 @@ export default function CardPage() {
 
   const card = live.state === 'ok' ? live.card : null
   const changedAt = live.state === 'ok' ? live.changedAt : null
+  const offline = live.state === 'ok' && live.offline
+  const verifiedAt = live.state === 'ok' ? live.verifiedAt : null
 
   useEffect(() => {
     if (card && !focused.current) {
@@ -321,6 +397,7 @@ export default function CardPage() {
       <div className="sr-only" aria-live="assertive">
         {urgent ? announcement : ''}
       </div>
+      <OfflineNotice offline={offline} verifiedAt={verifiedAt} />
       {live.state === 'loading' && <output>{t('loading')}</output>}
       {(live.state === 'not-found' || live.state === 'error') && (
         <section aria-labelledby="gone-h" className="grid gap-4">
@@ -332,7 +409,7 @@ export default function CardPage() {
           </Link>
         </section>
       )}
-      {card && <CardBody card={card} changedAt={changedAt} />}
+      {card && <CardBody card={card} changedAt={changedAt} offline={offline} />}
       {card && (
         <Link to="/check" className="justify-self-start py-3 text-lg font-semibold underline">
           {t('checkAnother')}

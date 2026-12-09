@@ -1,4 +1,4 @@
-"""Check-mode benchmark: 25 labelled forwarded messages.
+"""Check-mode benchmark: labelled forwarded messages (see cases.json).
 
 Offline (default): feeds each case's gold extraction through the real pipeline (grounding,
 registry matching, derive_status, risk_policy). Measures the deterministic layer.
@@ -33,6 +33,8 @@ def gold_json(gold: dict[str, Any]) -> str:
         {
             "hazard": gv("hazard"),
             "place": gv("place"),
+            "claimed_source": gv("source"),
+            "direction": gv("direction"),
             "forward_pressure": gold.get("forward_pressure", False),
             "suspicious_instructions_detected": gold.get("suspicious", False),
         }
@@ -60,6 +62,8 @@ async def run(live: bool) -> dict[str, Any]:
         ok = card.verdict is not None and card.verdict.value == case["expect"]
         if case.get("expect_warning"):
             ok = ok and case["expect_warning"] in card.warnings
+        if case.get("expect_reason"):
+            ok = ok and card.risk is not None and case["expect_reason"] in card.risk.reasons
         rows.append({"id": case["id"], "expect": case["expect"], "got": card.verdict, "ok": ok})
     passed = sum(r["ok"] for r in rows)
     return {
